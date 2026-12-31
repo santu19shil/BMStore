@@ -673,6 +673,16 @@ function qty(value) {
   return Number.isInteger(n) ? String(n) : n.toFixed(2);
 }
 
+function pdfMoney(value) {
+  if (value == null || value === "") return "-";
+  const n = Number(value);
+  return Number.isFinite(n) ? "Rs." + n.toFixed(2) : "-";
+}
+
+function pdfDash(value) {
+  return value == null || value === "" ? "-" : String(value);
+}
+
 function emptyStateHTML() {
   return '<div class="empty-state"><div class="empty-icon" aria-hidden="true">▤</div><p>No invoice loaded</p><p class="muted">Upload a SPIRALS PDF to see the 58mm receipt.</p></div>';
 }
@@ -840,6 +850,14 @@ async function downloadDigitalPdf() {
     const margin = 1.6;
     const contentW = pageW - margin * 2;
     let y = margin + 1;
+    try {
+      const logoImg = new Image();
+      logoImg.src = "Screenshot 2027-01-01 023221.png";
+      await new Promise((res, rej) => { logoImg.onload = res; logoImg.onerror = rej; });
+      const logoSize = 14;
+      doc.addImage(logoImg, "PNG", (pageW - logoSize) / 2, y, logoSize, logoSize);
+      y += logoSize + 2;
+    } catch (err) { /* logo optional in PDF */ }
     const setFont = (style) => doc.setFont("helvetica", style || "normal");
     const add = (text, size, style) => { doc.setFontSize(size); setFont(style); doc.text(text, margin, y); };
     const wrap = (text, maxW, size) => { doc.setFontSize(size); return doc.splitTextToSize(String(text), maxW); };
@@ -854,21 +872,21 @@ async function downloadDigitalPdf() {
     add(cfg.locationFull, 6.5, "normal"); y += 2.6;
     add("Mobile: " + cfg.mobile, 6.5, "normal"); y += 2.6;
     add(cfg.email, 6.5, "normal"); y += 3;
-    if (inv.dl) { add(cfg.dlLabel + ": " + inv.dl, 6.5, "normal"); y += 2.6; }
+    if (inv.dl) { add(cfg.dlLabel + ": " + pdfDash(inv.dl), 6.5, "normal"); y += 2.6; }
     doc.line(margin, y, pageW - margin, y); y += 2.8;
-    add("Invoice No: " + (inv.rn || "—"), 6.5, "normal"); y += 2.8;
-    add("Date: " + (inv.dt || "—") + (inv.tm ? "  Time: " + inv.tm : ""), 6.5, "normal"); y += 2.8;
-    add("Patient Name: " + (inv2.patientName || "—"), 6.5, "normal"); y += 2.8;
+    add("Invoice No: " + pdfDash(inv.rn), 6.5, "normal"); y += 2.8;
+    add("Date: " + pdfDash(inv.dt) + (inv.tm ? "  Time: " + pdfDash(inv.tm) : ""), 6.5, "normal"); y += 2.8;
+    add("Patient Name: " + pdfDash(inv2.patientName), 6.5, "normal"); y += 2.8;
     doc.line(margin, y, pageW - margin, y); y += 2.4;
     for (const row of inv2.medicines) {
       const nameLines = wrap(row.medicineName || "—", contentW, 7.5);
       add(nameLines[0] || "", 7.5, "bold"); y += 2.8;
       for (let k = 1; k < nameLines.length; k++) { add(nameLines[k], 7, "normal"); y += 2.6; }
-      add("Batch: " + (row.batchNumber || "—"), 6.5, "normal"); y += 2.6;
-      add("Qty: " + qty(row.quantity) + "   MRP: " + money(row.mrp) + "   Amount: " + money(row.amount), 6.5, "normal"); y += 3.8;
+      add("Batch: " + pdfDash(row.batchNumber), 6.5, "normal"); y += 2.6;
+      add("Qty: " + qty(row.quantity) + "   MRP: " + pdfMoney(row.mrp) + "   Amount: " + pdfMoney(row.amount), 6.5, "normal"); y += 3.8;
     }
     doc.line(margin, y, pageW - margin, y); y += 2.4;
-    if (hasVal(summary.taxableAmount)) line("Taxable Amount", money(summary.taxableAmount));
+    if (hasVal(summary.taxableAmount)) line("Taxable Amount", pdfMoney(summary.taxableAmount));
     if (summary.gstPercentage) line("GST Percentage", String(summary.gstPercentage) + "%");
     const totals = [
       ["SGST", "sgst"], ["CGST", "cgst"], ["IGST", "igst"],
@@ -877,7 +895,7 @@ async function downloadDigitalPdf() {
     ];
     for (const [label, key] of totals) {
       const v = summary[key];
-      if (hasVal(v)) line(label, money(v), label === "Net Amount");
+      if (hasVal(v)) line(label, pdfMoney(v), label === "Net Amount");
     }
     if (summary.paymentStatus) {
       doc.setFontSize(6.5); setFont("normal");
