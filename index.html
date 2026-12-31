@@ -28,6 +28,7 @@
   }
   button, input { font: inherit; }
   button { cursor: pointer; }
+  [hidden] { display: none !important; }
   .screen-only { }
   .page {
     min-height: 100vh;
@@ -129,6 +130,7 @@
   .btn.primary:hover:not(:disabled) { background: var(--blue-dark); }
   .btn.secondary { background: #e9edf1; color: var(--ink); border-color: #d3dade; }
   .btn.secondary:hover:not(:disabled) { background: #dde3e9; }
+  #pdfFile { display: none; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn:focus-visible { outline: 3px solid rgba(27, 108, 168, .45); outline-offset: 2px; }
   .actions {
@@ -187,9 +189,9 @@
   .receipt-scroll {
     display: flex;
     justify-content: center;
-    padding: 18px 4px 6px;
-    background: #f3f6f8;
-    border-radius: 10px;
+    padding: 0;
+    background: none;
+    border-radius: 0;
     overflow: auto;
   }
   .receipt-paper {
@@ -234,10 +236,13 @@
   .empty-state p { margin: 4px 0; font-size: 14px; }
   .empty-state .muted { font-size: 13px; }
   .r-logo {
-    width: 9mm;
-    height: 9mm;
+    width: 14mm;
+    height: 14mm;
     display: block;
     margin: 0 auto 1.5mm;
+    background: #fff;
+    border-radius: 2mm;
+    padding: 1mm;
   }
   .r-header { text-align: center; }
   .r-store {
@@ -325,53 +330,21 @@
   #digitalViewer .card { max-width: 720px; margin: 24px auto; }
   .digital-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
   .digital-header h2 { margin: 0; font-size: 20px; }
-  .digital-receipt-card {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 18px;
-    background: #fff;
-  }
-  .digital-receipt-card .r-logo { width: 42px; height: 42px; display: block; margin: 0 auto 10px; }
-  .digital-receipt-card .r-header { text-align: center; }
-  .digital-receipt-card .r-store { font-size: 20px; font-weight: 900; line-height: 1.15; letter-spacing: .2px; margin: 0; }
-  .digital-receipt-card .r-store + .r-store { font-size: 17px; margin-top: 2px; }
-  .digital-receipt-card .r-meta { font-size: 14px; line-height: 1.5; color: #3d4b58; margin: 2px 0; }
-  .digital-receipt-card .r-divider { border: 0; border-top: 1px dashed #333; margin: 10px 0; }
-  .digital-receipt-card .r-items { margin: 0; }
-  .digital-receipt-card .r-item { display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #eee; padding: 8px 0; }
-  .digital-receipt-card .r-item:last-child { border-bottom: none; }
-  .digital-receipt-card .r-name { font-weight: 700; font-size: 15px; margin: 0; }
-  .digital-receipt-card .r-detail { font-size: 13.5px; margin: 0; color: #222; }
-  .digital-receipt-card .r-summary { font-size: 14px; margin-top: 6px; }
-  .digital-receipt-card .r-summary-row { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0; }
-  .digital-receipt-card .r-summary-row.is-strong { font-weight: 700; border-top: 1px solid #ddd; padding-top: 6px; margin-top: 6px; }
-  .digital-receipt-card .r-center { text-align: center; font-size: 13px; color: #5b6977; margin-top: 10px; }
   .digital-actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
   .digital-actions .btn { min-width: 150px; }
   @media print {
     .receipt-qr canvas { width: 45mm !important; height: 45mm !important; }
     #digitalViewer { display: block !important; }
     #digitalViewer .card { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: none !important; }
-    .digital-receipt-card { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: none !important; width: 58mm !important; max-width: 58mm !important; margin: 0 auto !important; }
     .digital-header { display: none !important; }
     .digital-actions { display: none !important; }
-    .digital-receipt-card .r-logo { width: 9mm !important; height: 9mm !important; }
-    .digital-receipt-card .r-store { font-size: 3.6mm !important; }
-    .digital-receipt-card .r-store + .r-store { font-size: 3.2mm !important; }
-    .digital-receipt-card .r-meta { font-size: 2.4mm !important; }
-    .digital-receipt-card .r-divider { margin: 2mm 0 !important; }
-    .digital-receipt-card .r-item { padding: 1.6mm 0 !important; border-bottom: 1px dashed #333 !important; break-inside: avoid !important; }
-    .digital-receipt-card .r-name { font-size: 2.6mm !important; font-weight: 700 !important; }
-    .digital-receipt-card .r-detail { font-size: 2.35mm !important; }
-    .digital-receipt-card .r-summary { font-size: 2.35mm !important; }
-    .digital-receipt-card .r-center { font-size: 2.1mm !important; }
     a { color: #111; text-decoration: none; }
   }
   @media (max-width: 760px) {
     main { grid-template-columns: 1fr; margin-top: 16px; }
     .app-header { padding: 18px 16px 16px; }
     .card { padding: 14px; }
-    .receipt-scroll { padding: 14px 2px 4px; }
+    .receipt-scroll { padding: 0 !important; background: none !important; }
   }
   @media print {
     html, body { background: #fff !important; }
@@ -415,7 +388,7 @@
     .r-name, .r-batch, .r-detail { overflow-wrap: anywhere; }
     a { color: #111; text-decoration: none; }
     .screen-only { display: none !important; }
-    .receipt-qr canvas { width: 14mm !important; height: 14mm !important; }
+    .receipt-qr canvas { width: 45mm !important; height: 45mm !important; }
   }
 </style>
 <style id="printPageStyle">@page { size: 58mm 200mm; margin: 0; }</style>
@@ -468,7 +441,7 @@
         <button type="button" id="backToHomeBtn" class="btn secondary">← Back to home</button>
       </div>
       <div id="digitalError" class="status" role="status" aria-live="polite" hidden></div>
-      <div id="digitalReceipt" class="digital-receipt-card"></div>
+      <div id="digitalReceipt" class="receipt-paper"></div>
       <div class="digital-actions" id="digitalActions" hidden>
         <button type="button" id="downloadPdfBtn" class="btn primary">Download Receipt PDF</button>
         <button type="button" id="printDigitalBtn" class="btn secondary">Print</button>
@@ -565,6 +538,7 @@ let qrCodePromise = null;
 let jspdfPromise = null;
 
 function loadQrCodeLib() {
+  if (window.QRCode) return Promise.resolve(window.QRCode);
   if (state.qrCodeLib) return Promise.resolve(state.qrCodeLib);
   if (qrCodePromise) return qrCodePromise;
   qrCodePromise = new Promise((resolve, reject) => {
@@ -680,7 +654,9 @@ function generateQRVariableData(inv) {
     net: summary.netAmount,
     paid: summary.paidAmount,
     due: summary.dueAmount,
-    st: summary.paymentStatus || null
+    st: summary.paymentStatus || null,
+    ta: summary.taxableAmount ?? null,
+    gp: summary.gstPercentage ?? null
   };
 }
 
@@ -756,64 +732,7 @@ function shopConfigFor(version) {
   return SHOP_CONFIGS[versions[0]] || SHOP_CONFIGS[1];
 }
 
-function digitalReceiptHeaderHtml(cfg, inv) {
-  const logoSvg = '<svg class="r-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-    '<path d="M3 14L12 5L21 14V21H3Z" fill="#111"/>' +
-    '<rect x="9" y="13" width="6" height="3" rx="1" fill="#fff"/>' +
-    '<rect x="10.5" y="11.5" width="3" height="6" rx="1" fill="#fff"/>' +
-    '</svg>';
-  return logoSvg +
-    '<div class="r-header">' +
-    '<div class="r-store">' + esc(cfg.shopName) + '</div>' +
-    '<div class="r-store">' + esc(cfg.shopNameLine2) + '</div>' +
-    '<div class="r-meta">' + esc(cfg.locationFull) + '</div>' +
-    '<div class="r-meta">Mobile: ' + esc(cfg.mobile) + '</div>' +
-    '<div class="r-meta">' + esc(cfg.email) + '</div>' +
-    (inv.dl ? '<div class="r-meta">' + esc(cfg.dlLabel) + ": " + esc(inv.dl) + '</div>' : "") +
-    '</div>' +
-    '<div class="r-divider"></div>' +
-    '<div class="r-detail r-invoice-meta">Receipt No: ' + esc(inv.rn || "—") + '</div>' +
-    '<div class="r-detail r-invoice-meta">Date: ' + esc(inv.dt || "—") + (inv.tm ? ' &nbsp; Time: ' + esc(inv.tm) : "") + '</div>' +
-    (inv.pn ? '<div class="r-detail r-invoice-meta">Patient Name: ' + esc(inv.pn) + '</div>' : "") +
-    '<div class="r-divider"></div>';
-}
 
-function digitalReceiptItemsHtml(inv) {
-  const html = [];
-  for (const row of inv.itm || []) {
-    html.push('<div class="r-item">' +
-      '<div class="r-name">' + esc(row.n || "—") + '</div>' +
-      (row.b ? '<div class="r-detail">Batch: ' + esc(row.b) + '</div>' : "") +
-      '<div class="r-detail">Qty: ' + qty(row.q) + ' &nbsp; MRP: ' + money(row.m) + ' &nbsp; Amount: ' + money(row.a) + '</div>' +
-      '</div>');
-  }
-  return html.join("");
-}
-
-function digitalReceiptSummaryHtml(summary) {
-  const rows = [];
-  rows.push(summaryRow("Subtotal", summary.sub));
-  if (summary.dis) rows.push(summaryRow("Discount", summary.dis));
-  if (summary.sg) rows.push(summaryRow("SGST", summary.sg));
-  if (summary.cg) rows.push(summaryRow("CGST", summary.cg));
-  if (summary.ig) rows.push(summaryRow("IGST", summary.ig));
-  rows.push(summaryRow("Net Amount", summary.net, true));
-  if (summary.paid) rows.push(summaryRow("Paid Amount", summary.paid));
-  if (summary.due) rows.push(summaryRow("Due Amount", summary.due));
-  if (summary.st) rows.push('<div class="r-summary-row"><span>Payment Status</span><span>' + esc(summary.st) + '</span></div>');
-  return rows.join("");
-}
-
-function buildDigitalReceiptHTML(cfg, inv, summary) {
-  return '<div class="digital-receipt-card">' +
-    digitalReceiptHeaderHtml(cfg, inv) +
-    '<div class="r-items">' + digitalReceiptItemsHtml(inv) + '</div>' +
-    '<div class="r-divider"></div>' +
-    '<div class="r-summary">' + digitalReceiptSummaryHtml(summary) + '</div>' +
-    '<div class="r-divider"></div>' +
-    '<div class="r-center">' + esc(cfg.footer) + '</div>' +
-    '</div>';
-}
 
 function renderDigitalReceipt(encoded) {
   let inv;
@@ -832,11 +751,42 @@ function renderDigitalReceipt(encoded) {
     return;
   }
   const cfg = shopConfigFor(inv.cv || 1);
-  const summary = {
-    sub: inv.sub, dis: inv.dis, sg: inv.sg, cg: inv.cg, ig: inv.ig,
-    net: inv.net, paid: inv.paid, due: inv.due, st: inv.st
+  const inv2 = {
+    invoiceNo: inv.rn,
+    invoiceDate: inv.dt,
+    invoiceTime: inv.tm,
+    patientName: inv.pn,
+    dlNo: inv.dl,
+    medicines: (inv.itm || []).map((row) => ({
+      medicineName: row.n,
+      batchNumber: row.b,
+      quantity: row.q,
+      mrp: row.m,
+      amount: row.a
+    })),
+    financialSummary: {
+      taxableAmount: inv.ta,
+      gstPercentage: inv.gp,
+      sgst: inv.sg,
+      cgst: inv.cg,
+      igst: inv.ig,
+      subtotal: inv.sub,
+      discount: inv.dis,
+      netAmount: inv.net,
+      paidAmount: inv.paid,
+      dueAmount: inv.due,
+      paymentStatus: inv.st
+    }
   };
-  document.getElementById("digitalReceipt").innerHTML = buildDigitalReceiptHTML(cfg, inv, summary);
+  const summary = getSummaryForReceipt(inv2);
+  document.getElementById("digitalReceipt").innerHTML =
+    receiptBodyHTML(inv2, summary, cfg) + qrSectionHTML("digitalQrCanvas", "digitalQrSection");
+  drawQrToCanvas(document.getElementById("digitalQrCanvas"), inv2).then((ok) => {
+    if (!ok) {
+      const section = document.getElementById("digitalQrSection");
+      if (section) section.hidden = true;
+    }
+  });
   document.getElementById("digitalError").hidden = true;
   document.getElementById("digitalActions").hidden = false;
   document.getElementById("digitalQrNote").hidden = false;
@@ -849,79 +799,108 @@ async function downloadDigitalPdf() {
   if (!encoded) return;
   let inv;
   try { inv = decodeQRVariable(encoded); } catch (err) { return; }
+  if (!inv || inv.v !== 1) return;
   const cfg = shopConfigFor(inv.cv || 1);
-  const summary = {
-    sub: inv.sub, dis: inv.dis, sg: inv.sg, cg: inv.cg, ig: inv.ig,
-    net: inv.net, paid: inv.paid, due: inv.due, st: inv.st
+  const inv2 = {
+    invoiceNo: inv.rn,
+    invoiceDate: inv.dt,
+    invoiceTime: inv.tm,
+    patientName: inv.pn,
+    dlNo: inv.dl,
+    medicines: (inv.itm || []).map((row) => ({
+      medicineName: row.n,
+      batchNumber: row.b,
+      quantity: row.q,
+      mrp: row.m,
+      amount: row.a
+    })),
+    financialSummary: {
+      taxableAmount: inv.ta,
+      gstPercentage: inv.gp,
+      sgst: inv.sg,
+      cgst: inv.cg,
+      igst: inv.ig,
+      subtotal: inv.sub,
+      discount: inv.dis,
+      netAmount: inv.net,
+      paidAmount: inv.paid,
+      dueAmount: inv.due,
+      paymentStatus: inv.st
+    }
   };
+  const summary = getSummaryForReceipt(inv2);
+  const hasVal = (v) => v !== undefined && v !== null && v !== "";
   try {
     const jsPDF = await loadJspdfLib();
-    const doc = new jsPDF({ unit: "mm", format: "a4" });
-    const pageW = doc.internal.pageSize.getWidth();
-    const pageH = doc.internal.pageSize.getHeight();
-    const margin = 15;
-    const contentW = pageW - 2 * margin;
-    let y = margin;
-    const lineH = 5;
-    const addText = (text, x, y0, fontSize, fontStyle) => {
-      doc.setFontSize(fontSize);
-      doc.setFont("helvetica", fontStyle || "normal");
-      doc.text(text, x, y0);
+    const QRCode = await loadQrCodeLib();
+    const pageW = 58;
+    const receiptEl = document.getElementById("digitalReceipt");
+    const heightMM = receiptEl && receiptEl.offsetHeight ? Math.max(50, receiptEl.offsetHeight * 25.4 / 96) : 180;
+    const doc = new jsPDF({ unit: "mm", format: [pageW, heightMM] });
+    const margin = 1.6;
+    const contentW = pageW - margin * 2;
+    let y = margin + 1;
+    const setFont = (style) => doc.setFont("helvetica", style || "normal");
+    const add = (text, size, style) => { doc.setFontSize(size); setFont(style); doc.text(text, margin, y); };
+    const wrap = (text, maxW, size) => { doc.setFontSize(size); return doc.splitTextToSize(String(text), maxW); };
+    const line = (label, valueStr, strong) => {
+      doc.setFontSize(6.5); setFont(strong ? "bold" : "normal");
+      doc.text(label, margin, y);
+      doc.text(valueStr, pageW - margin - doc.getTextWidth(valueStr), y);
+      y += 3;
     };
-    const wrap = (text, maxW, fontSize) => {
-      doc.setFontSize(fontSize);
-      return doc.splitTextToSize(text, maxW);
-    };
-    addText(cfg.shopName, margin, y, 16, "bold"); y += 7;
-    addText(cfg.shopNameLine2, margin, y, 13, "bold"); y += 7;
-    addText(cfg.locationFull, margin, y, 11, "normal"); y += 5;
-    addText("Mobile: " + cfg.mobile, margin, y, 11, "normal"); y += 5;
-    addText(cfg.email, margin, y, 11, "normal"); y += 8;
-    doc.line(margin, y, pageW - margin, y); y += 7;
-    addText("Receipt No: " + (inv.rn || "—"), margin, y, 11, "normal"); y += 6;
-    addText("Date: " + (inv.dt || "—") + (inv.tm ? "  Time: " + inv.tm : ""), margin, y, 11, "normal"); y += 6;
-    if (inv.pn) { addText("Patient Name: " + inv.pn, margin, y, 11, "normal"); y += 6; }
-    if (inv.dl) { addText(cfg.dlLabel + ": " + inv.dl, margin, y, 11, "normal"); y += 6; }
-    y += 3;
-    addText("Item", margin, y, 11, "bold"); y += 5;
-    for (const row of inv.itm || []) {
-      const nameLines = wrap(row.n || "—", contentW - 40, 10.5);
-      addText(nameLines[0] || "", margin, y, 10.5, "bold"); y += 4.6;
-      for (let k = 1; k < nameLines.length; k++) { addText(nameLines[k], margin + 2, y, 10, "normal"); y += 4.2; }
-      addText("Batch: " + (row.b || "—"), margin + 2, y, 9.5, "normal"); y += 4.2;
-      addText("Qty: " + qty(row.q) + "   MRP: " + money(row.m) + "   Amount: " + money(row.a), margin + 2, y, 10, "normal"); y += 7;
-      if (y > pageH - 40) { doc.addPage(); y = margin; }
+    add(cfg.shopName, 11, "bold"); y += 3.6;
+    add(cfg.shopNameLine2, 9.5, "bold"); y += 3.4;
+    add(cfg.locationFull, 6.5, "normal"); y += 2.6;
+    add("Mobile: " + cfg.mobile, 6.5, "normal"); y += 2.6;
+    add(cfg.email, 6.5, "normal"); y += 3;
+    if (inv.dl) { add(cfg.dlLabel + ": " + inv.dl, 6.5, "normal"); y += 2.6; }
+    doc.line(margin, y, pageW - margin, y); y += 2.8;
+    add("Invoice No: " + (inv.rn || "—"), 6.5, "normal"); y += 2.8;
+    add("Date: " + (inv.dt || "—") + (inv.tm ? "  Time: " + inv.tm : ""), 6.5, "normal"); y += 2.8;
+    add("Patient Name: " + (inv2.patientName || "—"), 6.5, "normal"); y += 2.8;
+    doc.line(margin, y, pageW - margin, y); y += 2.4;
+    for (const row of inv2.medicines) {
+      const nameLines = wrap(row.medicineName || "—", contentW, 7.5);
+      add(nameLines[0] || "", 7.5, "bold"); y += 2.8;
+      for (let k = 1; k < nameLines.length; k++) { add(nameLines[k], 7, "normal"); y += 2.6; }
+      add("Batch: " + (row.batchNumber || "—"), 6.5, "normal"); y += 2.6;
+      add("Qty: " + qty(row.quantity) + "   MRP: " + money(row.mrp) + "   Amount: " + money(row.amount), 6.5, "normal"); y += 3.8;
     }
-    y += 2;
-    doc.line(margin, y, pageW - margin, y); y += 7;
+    doc.line(margin, y, pageW - margin, y); y += 2.4;
+    if (hasVal(summary.taxableAmount)) line("Taxable Amount", money(summary.taxableAmount));
+    if (summary.gstPercentage) line("GST Percentage", String(summary.gstPercentage) + "%");
     const totals = [
-      ["Subtotal", summary.sub],
-      ["Discount", summary.dis],
-      ["SGST", summary.sg],
-      ["CGST", summary.cg],
-      ["IGST", summary.ig],
-      ["Net Amount", summary.net],
-      ["Paid Amount", summary.paid],
-      ["Due Amount", summary.due]
+      ["SGST", "sgst"], ["CGST", "cgst"], ["IGST", "igst"],
+      ["Subtotal", "subtotal"], ["Discount", "discount"],
+      ["Net Amount", "netAmount"], ["Paid Amount", "paidAmount"], ["Due Amount", "dueAmount"]
     ];
-    for (const [label, value] of totals) {
-      if (value === undefined || value === null || value === "") continue;
-      addText(label, margin, y, 10.5, "normal");
-      addText(money(value), pageW - margin - doc.getTextWidth(money(value)), y, 10.5, "normal");
-      y += 5.5;
+    for (const [label, key] of totals) {
+      const v = summary[key];
+      if (hasVal(v)) line(label, money(v), label === "Net Amount");
     }
-    if (summary.st) { addText("Payment Status", margin, y, 10.5, "normal"); addText(summary.st, pageW - margin - doc.getTextWidth(summary.st), y, 10.5, "normal"); y += 6; }
-    y += 4;
-    addText(cfg.footer, margin, y, 10, "normal");
-    const name = "Banamali_Medical_Receipt_" + (inv.rn || "receipt") + ".pdf";
-    doc.save(name);
+    if (summary.paymentStatus) {
+      doc.setFontSize(6.5); setFont("normal");
+      doc.text("Payment Status", margin, y);
+      doc.text(summary.paymentStatus, pageW - margin - doc.getTextWidth(summary.paymentStatus), y);
+      y += 3.4;
+    }
+    y += 1;
+    add("Thank you. Visit again.", 6.5, "normal"); y += 4.5;
+    try {
+      const dataUrl = await QRCode.toDataURL(generateQRData(inv2), { width: 600, margin: 2, color: { dark: "#000000", light: "#ffffff" } });
+      const qrSize = 45;
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
+      doc.addImage(img, "PNG", (pageW - qrSize) / 2, y, qrSize, qrSize);
+    } catch (err) { /* QR optional in PDF */ }
+    doc.save("Banamali_Medical_Receipt_" + (inv.rn || "receipt") + ".pdf");
   } catch (err) {
     alert("Could not generate PDF: " + (err && err.message ? err.message : err));
   }
 }
 
-function renderReceipt(inv) {
-  const summary = getSummaryForReceipt(inv);
+function receiptBodyHTML(inv, summary, cfg) {
   const rows = inv.medicines.map((row) => (
     '<div class="r-item">' +
       '<div class="r-name">' + esc(row.medicineName || "—") + '</div>' +
@@ -929,20 +908,14 @@ function renderReceipt(inv) {
       '<div class="r-detail r-row"><span>Qty: ' + qty(row.quantity) + '</span><span>MRP: ' + money(row.mrp) + '</span><span>Amount: ' + money(row.amount) + '</span></div>' +
     '</div>'
   )).join("");
-
-  els.receipt.innerHTML =
-    '<div class="r-header">' +
-      '<svg class="r-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-        '<path d="M3 14L12 5L21 14V21H3Z" fill="#111"/>' +
-        '<rect x="9" y="13" width="6" height="3" rx="1" fill="#fff"/>' +
-        '<rect x="10.5" y="11.5" width="3" height="6" rx="1" fill="#fff"/>' +
-      '</svg>' +
-      '<div class="r-store">BANAMALI MEDICAL</div>' +
-      '<div class="r-store">HALL</div>' +
-      '<div class="r-meta r-address">Jalefa Bazar, Sabroom, South Tripura</div>' +
-      '<div class="r-meta">Mobile: 8014089096</div>' +
-      '<div class="r-meta">tarapadachakraborty1968@gmail.com</div>' +
-      (inv.dlNo ? '<div class="r-meta">D.L. No: ' + esc(inv.dlNo) + '</div>' : "") +
+  return '<div class="r-header">' +
+      '<img class="r-logo" src="Screenshot 2027-01-01 023221.png" alt="Logo" aria-hidden="true" focusable="false">' +
+      '<div class="r-store">' + esc(cfg.shopName) + '</div>' +
+      '<div class="r-store">' + esc(cfg.shopNameLine2) + '</div>' +
+      '<div class="r-meta r-address">' + esc(cfg.locationFull) + '</div>' +
+      '<div class="r-meta">Mobile: ' + esc(cfg.mobile) + '</div>' +
+      '<div class="r-meta">' + esc(cfg.email) + '</div>' +
+      (inv.dlNo ? '<div class="r-meta">' + esc(cfg.dlLabel) + ': ' + esc(inv.dlNo) + '</div>' : "") +
     '</div>' +
     '<hr class="r-divider">' +
     '<div class="r-detail r-invoice-meta">Invoice No: ' + esc(inv.invoiceNo || "—") + '</div>' +
@@ -965,23 +938,76 @@ function renderReceipt(inv) {
       (summary.paymentStatus ? '<div class="r-summary-row"><span>Payment Status</span><span>' + esc(summary.paymentStatus) + '</span></div>' : "") +
     '</div>' +
     '<hr class="r-divider">' +
-    '<div class="r-center r-meta">Thank you. Visit again.</div>' +
-    '<div class="receipt-qr" id="qrSection">' +
-      '<canvas id="qrCanvas"></canvas>' +
-      '<div class="qr-caption">SCAN FOR RECEIPT DETAILS</div>' +
-    '</div>';
+    '<div class="r-center r-meta">Thank you. Visit again.</div>';
+}
+
+function qrSectionHTML(canvasId, containerId) {
+  return '<div class="receipt-qr" id="' + containerId + '"><canvas id="' + canvasId + '"></canvas><div class="qr-caption">SCAN FOR RECEIPT DETAILS</div></div>';
+}
+
+function renderReceipt(inv) {
+  const summary = getSummaryForReceipt(inv);
+  const cfg = shopConfigFor(SHOP_CONFIG_VERSION);
+  els.receipt.innerHTML = receiptBodyHTML(inv, summary, cfg) + qrSectionHTML("qrCanvas", "qrSection");
+  renderQRCode(inv);
 }
 
 function generateQRData(inv) {
   const payload = generateQRVariableData(inv);
   const encoded = encodeQRVariable(payload);
-  const baseUrl = location.origin + "/receipt";
-  return baseUrl + "?data=" + encodeURIComponent(encoded);
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("data", encoded);
+  return url.toString();
 }
 
 function qrPayloadTooLarge(inv) {
   const encoded = encodeQRVariable(generateQRVariableData(inv));
   return encoded.length > QR_MAX_BASE64_CHARS;
+}
+
+function canvasDarkCount(canvas) {
+  try {
+    const ctx = canvas.getContext("2d");
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 128 && data[i+1] < 128 && data[i+2] < 128) dark++;
+    return dark;
+  } catch (err) { return 0; }
+}
+
+async function drawQrToCanvas(canvas, inv) {
+  if (!canvas) return false;
+  const qrSizePx = Math.round(QR_SIZE_MM * 96 / 25.4);
+  canvas.width = qrSizePx;
+  canvas.height = qrSizePx;
+  canvas.style.width = QR_SIZE_MM + "mm";
+  canvas.style.height = QR_SIZE_MM + "mm";
+  canvas.style.display = "block";
+  canvas.style.margin = "0 auto";
+  try {
+    const QRCode = await loadQrCodeLib();
+    const qrData = generateQRData(inv);
+    await new Promise((resolve) => {
+      let settled = false;
+      const finish = () => { if (!settled) { settled = true; resolve(); } };
+      try {
+        QRCode.toCanvas(canvas, qrData, {
+          width: qrSizePx, height: qrSizePx, margin: 2,
+          color: { dark: "#000000", light: "#ffffff" }
+        }, finish);
+      } catch (err) { finish(); }
+      const started = Date.now();
+      const timer = setInterval(() => {
+        if (canvasDarkCount(canvas) > 500) { clearInterval(timer); finish(); }
+        else if (Date.now() - started > 5000) { clearInterval(timer); finish(); }
+      }, 120);
+    });
+    return canvasDarkCount(canvas) > 500;
+  } catch (err) {
+    return false;
+  }
 }
 
 async function renderQRCode(inv) {
@@ -990,34 +1016,13 @@ async function renderQRCode(inv) {
   const canvas = document.getElementById("qrCanvas");
   if (!canvas) return;
   container.hidden = false;
-  const qrSizePx = Math.round(QR_SIZE_MM * 96 / 25.4);
-  canvas.width = qrSizePx;
-  canvas.height = qrSizePx;
-  canvas.style.width = QR_SIZE_MM + "mm";
-  canvas.style.height = QR_SIZE_MM + "mm";
-  canvas.style.display = "block";
-  canvas.style.margin = "0 auto";
   const caption = container.querySelector(".qr-caption");
   if (caption) caption.textContent = qrPayloadTooLarge(inv)
     ? "SCAN FOR RECEIPT DETAILS (large bill — verify fields)"
     : "SCAN FOR RECEIPT DETAILS";
-  try {
-    const QRCode = await loadQrCodeLib();
-    const qrData = generateQRData(inv);
-    QRCode.toCanvas(canvas, qrData, {
-      width: qrSizePx,
-      height: qrSizePx,
-      margin: 2,
-      color: {
-        dark: "#000000",
-        light: "#ffffff"
-      }
-    });
-    window.__qrReady = true;
-  } catch (err) {
-    container.hidden = true;
-    window.__qrReady = false;
-  }
+  const ok = await drawQrToCanvas(canvas, inv);
+  window.__qrReady = ok;
+  if (!ok) container.hidden = true;
 }
 
 function startAnimation() {
@@ -1488,6 +1493,7 @@ function findSummary(lines) {
       const text = line.items.map((item) => item.str).join(" ");
       const m = text.match(pattern);
       if (!m) continue;
+
       const after = text.slice(m.index + m[0].length);
       const nextLabel = after.match(nextLabelRe);
       const segment = nextLabel ? after.slice(0, nextLabel.index) : after;
@@ -1671,7 +1677,26 @@ window.addEventListener("drop", (event) => event.preventDefault());
 
 function printReceipt() {
   if (!state.invoiceData) return;
-  const heightPx = els.receipt.offsetHeight + 4;
+  const heightPx = els.receipt.offsetHeight + 20;
+  const heightMM = (heightPx * 25.4 / 96).toFixed(2);
+  let style = document.getElementById("printPageStyle");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "printPageStyle";
+    document.head.appendChild(style);
+  }
+  style.textContent = "@page { size: 58mm " + heightMM + "mm; margin: 0; }";
+  const restore = () => {
+    style.textContent = "@page { size: 58mm 200mm; margin: 0; }";
+    window.removeEventListener("afterprint", restore);
+  };
+  window.addEventListener("afterprint", restore, { once: true });
+  window.print();
+}
+
+function printDigitalReceipt() {
+  const digitalReceipt = document.getElementById("digitalReceipt");
+  const heightPx = (digitalReceipt && digitalReceipt.offsetHeight ? digitalReceipt.offsetHeight : 600) + 20;
   const heightMM = (heightPx * 25.4 / 96).toFixed(2);
   let style = document.getElementById("printPageStyle");
   if (!style) {
@@ -1691,7 +1716,7 @@ function printReceipt() {
 els.printBtn.addEventListener("click", printReceipt);
 els.clearBtn.addEventListener("click", clearAll);
 document.getElementById("downloadPdfBtn").addEventListener("click", downloadDigitalPdf);
-document.getElementById("printDigitalBtn").addEventListener("click", () => window.print());
+document.getElementById("printDigitalBtn").addEventListener("click", printDigitalReceipt);
 document.getElementById("backToHomeBtn").addEventListener("click", () => {
   document.getElementById("digitalViewer").hidden = true;
   document.querySelector("header").hidden = false;
