@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPIRALS 58mm Receipt Converter — Banamali Medical Hall</title>
+<style>
+  :root {
+    --bg: #eef2f5;
+    --card: #ffffff;
+    --ink: #1b2733;
+    --muted: #5b6977;
+    --line: #d7dee5;
+    --blue: #1b6ca8;
+    --blue-dark: #14537f;
+    --blue-soft: #eaf4fb;
+    --green: #176b3a;
+    --red: #b42318;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .screen-only { }
+  .page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-header {
+    background: #142b3f;
+    color: #fff;
+    padding: 22px 20px 20px;
+  }
+  .app-header h1 {
+    margin: 0;
+    font-size: clamp(20px, 3vw, 27px);
+    line-height: 1.2;
+    letter-spacing: .2px;
+  }
+  .app-header p {
+    margin: 7px 0 0;
+    max-width: 780px;
+    color: #cfd8e0;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  main {
+    width: 100%;
+    max-width: 1040px;
+    margin: 22px auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.05fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(20, 43, 63, .06);
+    padding: 18px;
+  }
+  .drop-zone {
+    border: 2px dashed #b9c6d0;
+    border-radius: 12px;
+    padding: 26px 18px;
+    text-align: center;
+    background: #fafcfd;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+  .drop-zone:focus-visible {
+    outline: 3px solid rgba(27, 108, 168, .45);
+    outline-offset: 2px;
+  }
+  .drop-zone.busy { opacity: .65; cursor: wait; }
+  .drop-icon {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 10px;
+    border-radius: 12px;
+    background: #e8f1f8;
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: .5px;
+  }
+  .drop-zone h2 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .drop-zone p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--blue-dark); }
+  .btn.secondary { background: #e9edf1; color: var(--ink); border-color: #d3dade; }
+  .btn.secondary:hover:not(:disabled) { background: #dde3e9; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn:focus-visible { outline: 3px solid rgba(27, 108, 168, .45); outline-offset: 2px; }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .actions .btn { flex: 1 1 auto; }
+  .progress { margin-top: 14px; }
+  .progress-track {
+    height: 10px;
+    background: #e3e9ee;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0;
+    background: var(--blue);
+    transition: width .2s ease;
+  }
+  .progress-text {
+    margin-top: 7px;
+    font-size: 13px;
+    color: #3d4b58;
+  }
+  .status {
+    margin-top: 12px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    min-height: 1.2em;
+  }
+  .status.success { color: var(--green); }
+  .status.error { color: var(--red); }
+  .receipt-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .receipt-card-head h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .animation-note {
+    font-size: 12px;
+    color: var(--blue);
+    background: var(--blue-soft);
+    border: 1px solid #cfe3f0;
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .receipt-scroll {
+    display: flex;
+    justify-content: center;
+    padding: 18px 4px 6px;
+    background: #f3f6f8;
+    border-radius: 10px;
+    overflow: auto;
+  }
+  .receipt-paper {
+    position: relative;
+    width: 58mm;
+    max-width: 100%;
+    padding: 2mm 1.6mm;
+    background: #fff;
+    color: #111;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 2.55mm;
+    line-height: 1.3;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .15);
+  }
+  .receipt-paper.is-animating { animation: receiptIn 900ms ease-out; }
+  .receipt-paper.is-animating::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(27, 108, 168, .22), transparent);
+    animation: receiptScan 900ms ease-in-out;
+    pointer-events: none;
+  }
+  @keyframes receiptIn {
+    0% { opacity: 0; transform: translateY(3mm) scale(.99); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes receiptScan {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  .empty-state {
+    text-align: center;
+    padding: 42px 10px;
+    color: var(--muted);
+  }
+  .empty-state .empty-icon {
+    font-size: 26px;
+    margin-bottom: 8px;
+    color: #9aabc0;
+  }
+  .empty-state p { margin: 4px 0; font-size: 14px; }
+  .empty-state .muted { font-size: 13px; }
+  .r-logo {
+    width: 9mm;
+    height: 9mm;
+    display: block;
+    margin: 0 auto 1.5mm;
+  }
+  .r-header { text-align: center; }
+  .r-store {
+    font-size: 3.6mm;
+    font-weight: 900;
+    line-height: 1.15;
+    letter-spacing: .2px;
+  }
+  .r-store + .r-store { font-size: 3.2mm; }
+  .r-meta {
+    font-size: 2.4mm;
+    line-height: 1.4;
+  }
+  .r-address { font-size: 2.3mm; }
+  .r-detail {
+    font-size: 2.35mm;
+    line-height: 1.4;
+    font-weight: 400;
+    color: #111;
+  }
+  .r-divider {
+    border: 0;
+    border-top: 1px dashed #333;
+    margin: 2mm 0;
+  }
+  .r-invoice-meta { margin: 0; }
+  .r-item { margin: 1.6mm 0; break-inside: avoid; }
+  .r-name {
+    font-weight: 700;
+    font-size: 2.6mm;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .r-batch { overflow-wrap: anywhere; }
+  .r-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2mm;
+  }
+  .r-row span { white-space: nowrap; }
+  .r-summary {
+    font-size: 2.35mm;
+    line-height: 1.45;
+  }
+  .r-summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+  }
+  .r-summary-row.is-strong { font-weight: 700; }
+  .r-summary-row span:last-child { white-space: nowrap; }
+  .r-center { text-align: center; }
+  .receipt-qr {
+    text-align: center;
+    margin-top: 3mm;
+    padding-top: 2mm;
+    border-top: 1px dashed #555;
+  }
+  .receipt-qr canvas {
+    width: 45mm;
+    height: 45mm;
+    display: block;
+    margin: 0 auto 1mm;
+  }
+  .receipt-qr .qr-caption {
+    font-size: 2.1mm;
+    line-height: 1.3;
+    font-weight: 700;
+  }
+  .developer-footer {
+    margin-top: auto;
+    padding: 16px 20px 22px;
+    background: #e6ebef;
+    border-top: 1px solid var(--line);
+    color: #3d4b58;
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .developer-footer a { color: #14537f; }
+  .developer-footer strong { color: var(--ink); }
+  .actions .btn.download { background: var(--green); }
+  .actions .btn.download:hover:not(:disabled) { background: #12562e; }
+  #digitalViewer .card { max-width: 720px; margin: 24px auto; }
+  .digital-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  .digital-header h2 { margin: 0; font-size: 20px; }
+  .digital-receipt-card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    background: #fff;
+  }
+  .digital-receipt-card .r-logo { width: 42px; height: 42px; display: block; margin: 0 auto 10px; }
+  .digital-receipt-card .r-header { text-align: center; }
+  .digital-receipt-card .r-store { font-size: 20px; font-weight: 900; line-height: 1.15; letter-spacing: .2px; margin: 0; }
+  .digital-receipt-card .r-store + .r-store { font-size: 17px; margin-top: 2px; }
+  .digital-receipt-card .r-meta { font-size: 14px; line-height: 1.5; color: #3d4b58; margin: 2px 0; }
+  .digital-receipt-card .r-divider { border: 0; border-top: 1px dashed #333; margin: 10px 0; }
+  .digital-receipt-card .r-items { margin: 0; }
+  .digital-receipt-card .r-item { display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #eee; padding: 8px 0; }
+  .digital-receipt-card .r-item:last-child { border-bottom: none; }
+  .digital-receipt-card .r-name { font-weight: 700; font-size: 15px; margin: 0; }
+  .digital-receipt-card .r-detail { font-size: 13.5px; margin: 0; color: #222; }
+  .digital-receipt-card .r-summary { font-size: 14px; margin-top: 6px; }
+  .digital-receipt-card .r-summary-row { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0; }
+  .digital-receipt-card .r-summary-row.is-strong { font-weight: 700; border-top: 1px solid #ddd; padding-top: 6px; margin-top: 6px; }
+  .digital-receipt-card .r-center { text-align: center; font-size: 13px; color: #5b6977; margin-top: 10px; }
+  .digital-actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .digital-actions .btn { min-width: 150px; }
+  @media print {
+    .receipt-qr canvas { width: 45mm !important; height: 45mm !important; }
+    #digitalViewer { display: block !important; }
+    #digitalViewer .card { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: none !important; }
+    .digital-receipt-card { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: none !important; width: 58mm !important; max-width: 58mm !important; margin: 0 auto !important; }
+    .digital-header { display: none !important; }
+    .digital-actions { display: none !important; }
+    .digital-receipt-card .r-logo { width: 9mm !important; height: 9mm !important; }
+    .digital-receipt-card .r-store { font-size: 3.6mm !important; }
+    .digital-receipt-card .r-store + .r-store { font-size: 3.2mm !important; }
+    .digital-receipt-card .r-meta { font-size: 2.4mm !important; }
+    .digital-receipt-card .r-divider { margin: 2mm 0 !important; }
+    .digital-receipt-card .r-item { padding: 1.6mm 0 !important; border-bottom: 1px dashed #333 !important; break-inside: avoid !important; }
+    .digital-receipt-card .r-name { font-size: 2.6mm !important; font-weight: 700 !important; }
+    .digital-receipt-card .r-detail { font-size: 2.35mm !important; }
+    .digital-receipt-card .r-summary { font-size: 2.35mm !important; }
+    .digital-receipt-card .r-center { font-size: 2.1mm !important; }
+    a { color: #111; text-decoration: none; }
+  }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; margin-top: 16px; }
+    .app-header { padding: 18px 16px 16px; }
+    .card { padding: 14px; }
+    .receipt-scroll { padding: 14px 2px 4px; }
+  }
+  @media print {
+    html, body { background: #fff !important; }
+    body { margin: 0 !important; }
+    .screen-only { display: none !important; }
+    .page { display: block !important; min-height: 0 !important; }
+    main {
+      display: block !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .card {
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: none !important;
+    }
+    .receipt-card { display: block !important; }
+    .receipt-scroll {
+      display: block !important;
+      padding: 0 !important;
+      background: none !important;
+      overflow: visible !important;
+    }
+    .receipt-paper {
+      width: 58mm !important;
+      max-width: 58mm !important;
+      margin: 0 !important;
+      padding: 2mm 1.6mm !important;
+      box-shadow: none !important;
+      animation: none !important;
+    }
+    .receipt-paper.is-animating,
+    .receipt-paper.is-animating::after {
+      animation: none !important;
+    }
+    .receipt-paper.is-animating::after { display: none !important; }
+    .r-item, .r-summary-row { break-inside: avoid; }
+    .r-name, .r-batch, .r-detail { overflow-wrap: anywhere; }
+    a { color: #111; text-decoration: none; }
+    .screen-only { display: none !important; }
+    .receipt-qr canvas { width: 14mm !important; height: 14mm !important; }
+  }
+</style>
+<style id="printPageStyle">@page { size: 58mm 200mm; margin: 0; }</style>
+</head>
+<body>
+<div class="page">
+  <header class="app-header screen-only">
+    <h1>SPIRALS 58mm Receipt Converter</h1>
+    <p>Upload your SPIRALS invoice PDF. We will extract the invoice details and create a 58mm receipt.</p>
+  </header>
+
+  <main>
+    <section class="card screen-only" aria-labelledby="uploadHeading">
+      <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Upload a SPIRALS invoice PDF">
+        <input id="pdfFile" type="file" accept=".pdf,application/pdf" aria-label="Choose a SPIRALS invoice PDF">
+        <div class="drop-icon" aria-hidden="true">PDF</div>
+        <h2 id="uploadHeading">Upload your SPIRALS invoice PDF</h2>
+        <p>Drag &amp; drop your PDF here, or click to browse. PDF files only.</p>
+        <button type="button" id="browseBtn" class="btn primary">Choose PDF</button>
+      </div>
+
+      <div id="progress" class="progress" hidden>
+        <div class="progress-track" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
+        <div id="progressText" class="progress-text">Processing invoice…</div>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite">Upload a PDF to begin.</div>
+
+      <div class="actions">
+        <button type="button" id="printBtn" class="btn primary" disabled>Print Receipt</button>
+        <button type="button" id="clearBtn" class="btn secondary">Clear</button>
+      </div>
+    </section>
+
+    <section class="card receipt-card" aria-labelledby="receiptHeading">
+      <div class="receipt-card-head screen-only">
+        <h2 id="receiptHeading">Receipt preview</h2>
+        <span id="animationNote" class="animation-note" hidden>Printing receipt…</span>
+      </div>
+      <div id="receiptScroll" class="receipt-scroll">
+        <div id="receipt" class="receipt-paper" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <section id="digitalViewer" class="screen-only" hidden>
+    <div class="card">
+      <div class="digital-header">
+        <h2 id="digitalHeading">Digital Receipt</h2>
+        <button type="button" id="backToHomeBtn" class="btn secondary">← Back to home</button>
+      </div>
+      <div id="digitalError" class="status" role="status" aria-live="polite" hidden></div>
+      <div id="digitalReceipt" class="digital-receipt-card"></div>
+      <div class="digital-actions" id="digitalActions" hidden>
+        <button type="button" id="downloadPdfBtn" class="btn primary">Download Receipt PDF</button>
+        <button type="button" id="printDigitalBtn" class="btn secondary">Print</button>
+      </div>
+      <div id="digitalQrNote" class="muted" hidden>Scanned from a printed receipt QR code.</div>
+    </div>
+  </section>
+
+  <footer class="developer-footer screen-only">
+    <div>Developed by <strong>Santu Shil</strong></div>
+    <div><a href="mailto:santushil.cse.tcea.2027@gmail.com">santushil.cse.tcea.2027@gmail.com</a></div>
+    <div><a href="tel:8730833115">8730833115</a></div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+const PDFJS_VERSION = "3.11.174";
+const PDFJS_CDNS = [
+  {
+    lib: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/" + PDFJS_VERSION + "/pdf.min.js",
+    worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/" + PDFJS_VERSION + "/pdf.worker.min.js"
+  },
+  {
+    lib: "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + PDFJS_VERSION + "/build/pdf.min.js",
+    worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + PDFJS_VERSION + "/build/pdf.worker.min.js"
+  },
+  {
+    lib: "https://unpkg.com/pdfjs-dist@" + PDFJS_VERSION + "/build/pdf.min.js",
+    worker: "https://unpkg.com/pdfjs-dist@" + PDFJS_VERSION + "/build/pdf.worker.min.js"
+  }
+];
+const QR_CODE_CDNS = [
+  "https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.3.3/qrcode.min.js",
+  "https://cdn.jsdelivr.net/npm/qrcode@1.3.3/build/qrcode.min.js",
+  "https://unpkg.com/qrcode@1.3.3/build/qrcode.min.js"
+];
+const JSPDF_CDNS = [
+  "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+  "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+  "https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"
+];
+const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const ANIMATION_MS = 900;
+const QR_SIZE_MM = 45;
+const QR_MAX_BASE64_CHARS = 2200;
+
+const SHOP_CONFIGS = {
+  1: {
+    shopName: "BANAMALI MEDICAL",
+    shopNameLine2: "HALL",
+    addressLine1: "Jalefa Bazar, Sabroom",
+    locationFull: "Jalefa Bazar, Sabroom, South Tripura",
+    mobile: "8014089096",
+    email: "tarapadachakraborty1968@gmail.com",
+    currency: "INR",
+    currencySymbol: "₹",
+    footer: "Thank you for visiting us!",
+    dlLabel: "D.L. No"
+  }
+};
+const SHOP_CONFIG_VERSION = 1;
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  pdfFile: $("pdfFile"),
+  dropZone: $("dropZone"),
+  browseBtn: $("browseBtn"),
+  progress: $("progress"),
+  progressBar: $("progressBar"),
+  progressText: $("progressText"),
+  status: $("status"),
+  receipt: $("receipt"),
+  printBtn: $("printBtn"),
+  clearBtn: $("clearBtn"),
+  animationNote: $("animationNote")
+};
+
+const state = {
+  invoiceData: null,
+  file: null,
+  processing: false,
+  runId: 0,
+  animationTimer: null,
+  reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  qrCodeLib: null,
+  jspdfLib: null,
+  digitalMode: false
+};
+
+let pdfjsPromise = null;
+let qrCodePromise = null;
+let jspdfPromise = null;
+
+function loadQrCodeLib() {
+  if (state.qrCodeLib) return Promise.resolve(state.qrCodeLib);
+  if (qrCodePromise) return qrCodePromise;
+  qrCodePromise = new Promise((resolve, reject) => {
+    const tryNext = (index) => {
+      if (index >= QR_CODE_CDNS.length) {
+        qrCodePromise = null;
+        reject(new Error("QR_CODE_LIB_LOAD_FAILED"));
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = QR_CODE_CDNS[index];
+      script.onload = () => {
+        state.qrCodeLib = window.QRCode;
+        resolve(window.QRCode);
+      };
+      script.onerror = () => tryNext(index + 1);
+      document.head.appendChild(script);
+    };
+    tryNext(0);
+  });
+  return qrCodePromise;
+}
+
+function loadJspdfLib() {
+  if (state.jspdfLib) return Promise.resolve(state.jspdfLib);
+  if (jspdfPromise) return jspdfPromise;
+  jspdfPromise = new Promise((resolve, reject) => {
+    const tryNext = (index) => {
+      if (index >= JSPDF_CDNS.length) {
+        jspdfPromise = null;
+        reject(new Error("JSPDF_LOAD_FAILED"));
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = JSPDF_CDNS[index];
+      script.onload = () => {
+        const jsPDF = window.jspdf && window.jspdf.jsPDF;
+        if (!jsPDF) {
+          tryNext(index + 1);
+          return;
+        }
+        state.jspdfLib = jsPDF;
+        resolve(jsPDF);
+      };
+      script.onerror = () => tryNext(index + 1);
+      document.head.appendChild(script);
+    };
+    tryNext(0);
+  });
+  return jspdfPromise;
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
+
+function base64UrlEncode(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlDecode(text) {
+  let s = String(text).replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function encodeQRVariable(payload) {
+  const json = JSON.stringify(payload);
+  return base64UrlEncode(new TextEncoder().encode(json));
+}
+
+function decodeQRVariable(text) {
+  const bytes = base64UrlDecode(text);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function generateQRVariableData(inv) {
+  const summary = getSummaryForReceipt(inv);
+  const sgst = Number.isFinite(summary.sgst) ? summary.sgst : 0;
+  const cgst = Number.isFinite(summary.cgst) ? summary.cgst : 0;
+  const igst = Number.isFinite(summary.igst) ? summary.igst : 0;
+  return {
+    v: 1,
+    cv: SHOP_CONFIG_VERSION,
+    rn: inv.invoiceNo || null,
+    dt: inv.invoiceDate || null,
+    tm: inv.invoiceTime || null,
+    pn: inv.patientName || null,
+    dl: inv.dlNo || null,
+    itm: (inv.medicines || []).map((row) => ({
+      n: row.medicineName || null,
+      b: row.batchNumber || null,
+      q: row.quantity,
+      m: row.mrp,
+      a: row.amount
+    })),
+    sub: summary.subtotal,
+    dis: summary.discount,
+    sg: sgst,
+    cg: cgst,
+    ig: igst,
+    net: summary.netAmount,
+    paid: summary.paidAmount,
+    due: summary.dueAmount,
+    st: summary.paymentStatus || null
+  };
+}
+
+function money(value) {
+  if (value == null || value === "") return "—";
+  const n = Number(value);
+  return Number.isFinite(n) ? "₹" + n.toFixed(2) : "—";
+}
+
+function qty(value) {
+  if (value == null || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+
+function emptyStateHTML() {
+  return '<div class="empty-state"><div class="empty-icon" aria-hidden="true">▤</div><p>No invoice loaded</p><p class="muted">Upload a SPIRALS PDF to see the 58mm receipt.</p></div>';
+}
+
+function setStatus(message, type) {
+  els.status.textContent = message;
+  els.status.className = "status" + (type ? " " + type : "");
+}
+
+function setProgress(fraction, text) {
+  const pct = Math.max(0, Math.min(1, fraction)) * 100;
+  els.progressBar.style.width = pct + "%";
+  if (text) els.progressText.textContent = text;
+  els.progress.hidden = false;
+}
+
+function hideProgress() {
+  els.progress.hidden = true;
+  els.progressBar.style.width = "0%";
+  els.progressText.textContent = "";
+}
+
+function resetInvoiceUI() {
+  state.invoiceData = null;
+  state.digitalMode = false;
+  document.getElementById("digitalViewer").hidden = true;
+  if (state.animationTimer) {
+    clearTimeout(state.animationTimer);
+    state.animationTimer = null;
+  }
+  els.receipt.classList.remove("is-animating");
+  els.animationNote.hidden = true;
+  els.receipt.innerHTML = emptyStateHTML();
+  const qrSection = document.getElementById("qrSection");
+  if (qrSection) qrSection.hidden = true;
+  els.printBtn.disabled = true;
+  hideProgress();
+}
+
+function getSummaryForReceipt(inv) {
+  const summary = inv.financialSummary || {};
+  const keys = ["taxableAmount", "sgst", "cgst", "igst", "subtotal", "discount", "netAmount", "paidAmount", "dueAmount", "paymentStatus"];
+  const hasValue = keys.some((key) => summary[key] !== undefined && summary[key] !== null && summary[key] !== "");
+  if (hasValue) return summary;
+  const total = inv.medicines.reduce((sum, row) => sum + (Number.isFinite(row.amount) ? row.amount : 0), 0);
+  return { subtotal: total, netAmount: total };
+}
+
+function summaryRow(label, value, strong) {
+  if (value === undefined || value === null || value === "") return "";
+  return '<div class="r-summary-row' + (strong ? " is-strong" : "") + '"><span>' + esc(label) + '</span><span>' + money(value) + '</span></div>';
+}
+
+function shopConfigFor(version) {
+  if (SHOP_CONFIGS[version]) return SHOP_CONFIGS[version];
+  const versions = Object.keys(SHOP_CONFIGS).map(Number).sort((a, b) => b - a);
+  return SHOP_CONFIGS[versions[0]] || SHOP_CONFIGS[1];
+}
+
+function digitalReceiptHeaderHtml(cfg, inv) {
+  const logoSvg = '<svg class="r-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M3 14L12 5L21 14V21H3Z" fill="#111"/>' +
+    '<rect x="9" y="13" width="6" height="3" rx="1" fill="#fff"/>' +
+    '<rect x="10.5" y="11.5" width="3" height="6" rx="1" fill="#fff"/>' +
+    '</svg>';
+  return logoSvg +
+    '<div class="r-header">' +
+    '<div class="r-store">' + esc(cfg.shopName) + '</div>' +
+    '<div class="r-store">' + esc(cfg.shopNameLine2) + '</div>' +
+    '<div class="r-meta">' + esc(cfg.locationFull) + '</div>' +
+    '<div class="r-meta">Mobile: ' + esc(cfg.mobile) + '</div>' +
+    '<div class="r-meta">' + esc(cfg.email) + '</div>' +
+    (inv.dl ? '<div class="r-meta">' + esc(cfg.dlLabel) + ": " + esc(inv.dl) + '</div>' : "") +
+    '</div>' +
+    '<div class="r-divider"></div>' +
+    '<div class="r-detail r-invoice-meta">Receipt No: ' + esc(inv.rn || "—") + '</div>' +
+    '<div class="r-detail r-invoice-meta">Date: ' + esc(inv.dt || "—") + (inv.tm ? ' &nbsp; Time: ' + esc(inv.tm) : "") + '</div>' +
+    (inv.pn ? '<div class="r-detail r-invoice-meta">Patient Name: ' + esc(inv.pn) + '</div>' : "") +
+    '<div class="r-divider"></div>';
+}
+
+function digitalReceiptItemsHtml(inv) {
+  const html = [];
+  for (const row of inv.itm || []) {
+    html.push('<div class="r-item">' +
+      '<div class="r-name">' + esc(row.n || "—") + '</div>' +
+      (row.b ? '<div class="r-detail">Batch: ' + esc(row.b) + '</div>' : "") +
+      '<div class="r-detail">Qty: ' + qty(row.q) + ' &nbsp; MRP: ' + money(row.m) + ' &nbsp; Amount: ' + money(row.a) + '</div>' +
+      '</div>');
+  }
+  return html.join("");
+}
+
+function digitalReceiptSummaryHtml(summary) {
+  const rows = [];
+  rows.push(summaryRow("Subtotal", summary.sub));
+  if (summary.dis) rows.push(summaryRow("Discount", summary.dis));
+  if (summary.sg) rows.push(summaryRow("SGST", summary.sg));
+  if (summary.cg) rows.push(summaryRow("CGST", summary.cg));
+  if (summary.ig) rows.push(summaryRow("IGST", summary.ig));
+  rows.push(summaryRow("Net Amount", summary.net, true));
+  if (summary.paid) rows.push(summaryRow("Paid Amount", summary.paid));
+  if (summary.due) rows.push(summaryRow("Due Amount", summary.due));
+  if (summary.st) rows.push('<div class="r-summary-row"><span>Payment Status</span><span>' + esc(summary.st) + '</span></div>');
+  return rows.join("");
+}
+
+function buildDigitalReceiptHTML(cfg, inv, summary) {
+  return '<div class="digital-receipt-card">' +
+    digitalReceiptHeaderHtml(cfg, inv) +
+    '<div class="r-items">' + digitalReceiptItemsHtml(inv) + '</div>' +
+    '<div class="r-divider"></div>' +
+    '<div class="r-summary">' + digitalReceiptSummaryHtml(summary) + '</div>' +
+    '<div class="r-divider"></div>' +
+    '<div class="r-center">' + esc(cfg.footer) + '</div>' +
+    '</div>';
+}
+
+function renderDigitalReceipt(encoded) {
+  let inv;
+  try {
+    inv = decodeQRVariable(encoded);
+  } catch (err) {
+    document.getElementById("digitalError").hidden = false;
+    document.getElementById("digitalError").textContent = "Invalid or corrupted QR data. Could not reconstruct the receipt.";
+    document.getElementById("digitalActions").hidden = true;
+    return;
+  }
+  if (!inv || inv.v !== 1) {
+    document.getElementById("digitalError").hidden = false;
+    document.getElementById("digitalError").textContent = "Unsupported receipt version or invalid QR payload.";
+    document.getElementById("digitalActions").hidden = true;
+    return;
+  }
+  const cfg = shopConfigFor(inv.cv || 1);
+  const summary = {
+    sub: inv.sub, dis: inv.dis, sg: inv.sg, cg: inv.cg, ig: inv.ig,
+    net: inv.net, paid: inv.paid, due: inv.due, st: inv.st
+  };
+  document.getElementById("digitalReceipt").innerHTML = buildDigitalReceiptHTML(cfg, inv, summary);
+  document.getElementById("digitalError").hidden = true;
+  document.getElementById("digitalActions").hidden = false;
+  document.getElementById("digitalQrNote").hidden = false;
+  window.scrollTo(0, 0);
+}
+
+async function downloadDigitalPdf() {
+  const params = new URLSearchParams(location.search);
+  const encoded = params.get("data");
+  if (!encoded) return;
+  let inv;
+  try { inv = decodeQRVariable(encoded); } catch (err) { return; }
+  const cfg = shopConfigFor(inv.cv || 1);
+  const summary = {
+    sub: inv.sub, dis: inv.dis, sg: inv.sg, cg: inv.cg, ig: inv.ig,
+    net: inv.net, paid: inv.paid, due: inv.due, st: inv.st
+  };
+  try {
+    const jsPDF = await loadJspdfLib();
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const margin = 15;
+    const contentW = pageW - 2 * margin;
+    let y = margin;
+    const lineH = 5;
+    const addText = (text, x, y0, fontSize, fontStyle) => {
+      doc.setFontSize(fontSize);
+      doc.setFont("helvetica", fontStyle || "normal");
+      doc.text(text, x, y0);
+    };
+    const wrap = (text, maxW, fontSize) => {
+      doc.setFontSize(fontSize);
+      return doc.splitTextToSize(text, maxW);
+    };
+    addText(cfg.shopName, margin, y, 16, "bold"); y += 7;
+    addText(cfg.shopNameLine2, margin, y, 13, "bold"); y += 7;
+    addText(cfg.locationFull, margin, y, 11, "normal"); y += 5;
+    addText("Mobile: " + cfg.mobile, margin, y, 11, "normal"); y += 5;
+    addText(cfg.email, margin, y, 11, "normal"); y += 8;
+    doc.line(margin, y, pageW - margin, y); y += 7;
+    addText("Receipt No: " + (inv.rn || "—"), margin, y, 11, "normal"); y += 6;
+    addText("Date: " + (inv.dt || "—") + (inv.tm ? "  Time: " + inv.tm : ""), margin, y, 11, "normal"); y += 6;
+    if (inv.pn) { addText("Patient Name: " + inv.pn, margin, y, 11, "normal"); y += 6; }
+    if (inv.dl) { addText(cfg.dlLabel + ": " + inv.dl, margin, y, 11, "normal"); y += 6; }
+    y += 3;
+    addText("Item", margin, y, 11, "bold"); y += 5;
+    for (const row of inv.itm || []) {
+      const nameLines = wrap(row.n || "—", contentW - 40, 10.5);
+      addText(nameLines[0] || "", margin, y, 10.5, "bold"); y += 4.6;
+      for (let k = 1; k < nameLines.length; k++) { addText(nameLines[k], margin + 2, y, 10, "normal"); y += 4.2; }
+      addText("Batch: " + (row.b || "—"), margin + 2, y, 9.5, "normal"); y += 4.2;
+      addText("Qty: " + qty(row.q) + "   MRP: " + money(row.m) + "   Amount: " + money(row.a), margin + 2, y, 10, "normal"); y += 7;
+      if (y > pageH - 40) { doc.addPage(); y = margin; }
+    }
+    y += 2;
+    doc.line(margin, y, pageW - margin, y); y += 7;
+    const totals = [
+      ["Subtotal", summary.sub],
+      ["Discount", summary.dis],
+      ["SGST", summary.sg],
+      ["CGST", summary.cg],
+      ["IGST", summary.ig],
+      ["Net Amount", summary.net],
+      ["Paid Amount", summary.paid],
+      ["Due Amount", summary.due]
+    ];
+    for (const [label, value] of totals) {
+      if (value === undefined || value === null || value === "") continue;
+      addText(label, margin, y, 10.5, "normal");
+      addText(money(value), pageW - margin - doc.getTextWidth(money(value)), y, 10.5, "normal");
+      y += 5.5;
+    }
+    if (summary.st) { addText("Payment Status", margin, y, 10.5, "normal"); addText(summary.st, pageW - margin - doc.getTextWidth(summary.st), y, 10.5, "normal"); y += 6; }
+    y += 4;
+    addText(cfg.footer, margin, y, 10, "normal");
+    const name = "Banamali_Medical_Receipt_" + (inv.rn || "receipt") + ".pdf";
+    doc.save(name);
+  } catch (err) {
+    alert("Could not generate PDF: " + (err && err.message ? err.message : err));
+  }
+}
+
+function renderReceipt(inv) {
+  const summary = getSummaryForReceipt(inv);
+  const rows = inv.medicines.map((row) => (
+    '<div class="r-item">' +
+      '<div class="r-name">' + esc(row.medicineName || "—") + '</div>' +
+      '<div class="r-detail r-batch">Batch: ' + esc(row.batchNumber || "—") + '</div>' +
+      '<div class="r-detail r-row"><span>Qty: ' + qty(row.quantity) + '</span><span>MRP: ' + money(row.mrp) + '</span><span>Amount: ' + money(row.amount) + '</span></div>' +
+    '</div>'
+  )).join("");
+
+  els.receipt.innerHTML =
+    '<div class="r-header">' +
+      '<svg class="r-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<path d="M3 14L12 5L21 14V21H3Z" fill="#111"/>' +
+        '<rect x="9" y="13" width="6" height="3" rx="1" fill="#fff"/>' +
+        '<rect x="10.5" y="11.5" width="3" height="6" rx="1" fill="#fff"/>' +
+      '</svg>' +
+      '<div class="r-store">BANAMALI MEDICAL</div>' +
+      '<div class="r-store">HALL</div>' +
+      '<div class="r-meta r-address">Jalefa Bazar, Sabroom, South Tripura</div>' +
+      '<div class="r-meta">Mobile: 8014089096</div>' +
+      '<div class="r-meta">tarapadachakraborty1968@gmail.com</div>' +
+      (inv.dlNo ? '<div class="r-meta">D.L. No: ' + esc(inv.dlNo) + '</div>' : "") +
+    '</div>' +
+    '<hr class="r-divider">' +
+    '<div class="r-detail r-invoice-meta">Invoice No: ' + esc(inv.invoiceNo || "—") + '</div>' +
+    '<div class="r-detail r-invoice-meta">Date: ' + esc(inv.invoiceDate || "—") + (inv.invoiceTime ? ' &nbsp; Time: ' + esc(inv.invoiceTime) : "") + '</div>' +
+    '<div class="r-detail r-invoice-meta">Patient Name: ' + esc(inv.patientName || "—") + '</div>' +
+    '<hr class="r-divider">' +
+    '<div class="r-items">' + rows + '</div>' +
+    '<hr class="r-divider">' +
+    '<div class="r-summary">' +
+      summaryRow("Taxable Amount", summary.taxableAmount) +
+      (summary.gstPercentage ? '<div class="r-summary-row"><span>GST Percentage</span><span>' + esc(summary.gstPercentage) + '%</span></div>' : "") +
+      summaryRow("SGST", summary.sgst) +
+      summaryRow("CGST", summary.cgst) +
+      summaryRow("IGST", summary.igst) +
+      summaryRow("Subtotal", summary.subtotal) +
+      summaryRow("Discount", summary.discount) +
+      summaryRow("Net Amount", summary.netAmount, true) +
+      summaryRow("Paid Amount", summary.paidAmount) +
+      summaryRow("Due Amount", summary.dueAmount) +
+      (summary.paymentStatus ? '<div class="r-summary-row"><span>Payment Status</span><span>' + esc(summary.paymentStatus) + '</span></div>' : "") +
+    '</div>' +
+    '<hr class="r-divider">' +
+    '<div class="r-center r-meta">Thank you. Visit again.</div>' +
+    '<div class="receipt-qr" id="qrSection">' +
+      '<canvas id="qrCanvas"></canvas>' +
+      '<div class="qr-caption">SCAN FOR RECEIPT DETAILS</div>' +
+    '</div>';
+}
+
+function generateQRData(inv) {
+  const payload = generateQRVariableData(inv);
+  const encoded = encodeQRVariable(payload);
+  const baseUrl = location.origin + "/receipt";
+  return baseUrl + "?data=" + encodeURIComponent(encoded);
+}
+
+function qrPayloadTooLarge(inv) {
+  const encoded = encodeQRVariable(generateQRVariableData(inv));
+  return encoded.length > QR_MAX_BASE64_CHARS;
+}
+
+async function renderQRCode(inv) {
+  const container = document.getElementById("qrSection");
+  if (!container) return;
+  const canvas = document.getElementById("qrCanvas");
+  if (!canvas) return;
+  container.hidden = false;
+  const qrSizePx = Math.round(QR_SIZE_MM * 96 / 25.4);
+  canvas.width = qrSizePx;
+  canvas.height = qrSizePx;
+  canvas.style.width = QR_SIZE_MM + "mm";
+  canvas.style.height = QR_SIZE_MM + "mm";
+  canvas.style.display = "block";
+  canvas.style.margin = "0 auto";
+  const caption = container.querySelector(".qr-caption");
+  if (caption) caption.textContent = qrPayloadTooLarge(inv)
+    ? "SCAN FOR RECEIPT DETAILS (large bill — verify fields)"
+    : "SCAN FOR RECEIPT DETAILS";
+  try {
+    const QRCode = await loadQrCodeLib();
+    const qrData = generateQRData(inv);
+    QRCode.toCanvas(canvas, qrData, {
+      width: qrSizePx,
+      height: qrSizePx,
+      margin: 2,
+      color: {
+        dark: "#000000",
+        light: "#ffffff"
+      }
+    });
+    window.__qrReady = true;
+  } catch (err) {
+    container.hidden = true;
+    window.__qrReady = false;
+  }
+}
+
+function startAnimation() {
+  if (state.reducedMotion) {
+    els.receipt.classList.remove("is-animating");
+    els.animationNote.hidden = true;
+    return;
+  }
+  els.receipt.classList.remove("is-animating");
+  void els.receipt.offsetWidth;
+  els.receipt.classList.add("is-animating");
+  els.animationNote.hidden = false;
+  if (state.animationTimer) clearTimeout(state.animationTimer);
+  state.animationTimer = setTimeout(() => {
+    els.receipt.classList.remove("is-animating");
+    els.animationNote.hidden = true;
+    state.animationTimer = null;
+  }, ANIMATION_MS);
+}
+
+function loadPdfJs() {
+  if (window.pdfjsLib && (!window.pdfjsLib.version || window.pdfjsLib.version === PDFJS_VERSION)) {
+    return Promise.resolve(window.pdfjsLib);
+  }
+  if (pdfjsPromise) return pdfjsPromise;
+  pdfjsPromise = new Promise((resolve, reject) => {
+    const tryNext = (index) => {
+      if (index >= PDFJS_CDNS.length) {
+        const err = new Error("PDFJS_LOAD_FAILED");
+        err.code = "PDFJS_LOAD_FAILED";
+        reject(err);
+        return;
+      }
+      const cdn = PDFJS_CDNS[index];
+      const script = document.createElement("script");
+      script.src = cdn.lib;
+      script.onload = () => {
+        if (!window.pdfjsLib) {
+          tryNext(index + 1);
+          return;
+        }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdn.worker;
+        resolve(window.pdfjsLib);
+      };
+      script.onerror = () => tryNext(index + 1);
+      document.head.appendChild(script);
+    };
+    tryNext(0);
+  }).catch((err) => {
+    pdfjsPromise = null;
+    throw err;
+  });
+  return pdfjsPromise;
+}
+
+async function ensurePdfJs() {
+  if (!pdfjsPromise) loadPdfJs();
+  try {
+    return await pdfjsPromise;
+  } catch (err) {
+    const failure = new Error("PDFJS_LOAD_FAILED");
+    failure.code = "PDFJS_LOAD_FAILED";
+    throw failure;
+  }
+}
+
+function userMessage(err) {
+  if (!err) return "Could not process this PDF. Please try another SPIRALS invoice PDF.";
+  const message = String(err.message || "");
+  if (err.code === "SCANNED") return "This PDF appears to be scanned or image-only. OCR support is required to extract the invoice details. No receipt was generated.";
+  if (err.code === "NO_ROWS") return message || "We could not find the medicine table in this PDF. Please check that it is a text-based SPIRALS invoice.";
+  if (err.code === "PDFJS_LOAD_FAILED") return "Could not load PDF.js. Check your internet connection and try again.";
+  if (/worker|Loading worker|Failed to load worker/i.test(message)) return "The PDF.js worker could not be loaded. Check your internet connection and try again.";
+  if (/password/i.test(message)) return "This PDF is password-protected and cannot be read. Please provide an unencrypted PDF.";
+  if (/Invalid PDF|Missing PDF|Unexpected end|malformed|Cannot read|damaged/i.test(message)) return "This PDF is damaged or unsupported and could not be read. Please choose a valid SPIRALS invoice PDF.";
+  if (/too large/i.test(message)) return "This PDF is larger than 25 MB. Please choose a smaller file.";
+  return "Could not process this PDF. Please try another SPIRALS invoice PDF.";
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  if (state.processing) {
+    setStatus("Please wait for the current PDF to finish processing.", "error");
+    return;
+  }
+  const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+  if (!isPdf) {
+    setStatus("Please choose a PDF file.", "error");
+    return;
+  }
+  if (file.size > MAX_FILE_SIZE) {
+    setStatus("This PDF is larger than 25 MB. Please choose a smaller file.", "error");
+    return;
+  }
+
+  const runId = ++state.runId;
+  state.processing = true;
+  state.file = file;
+  state.digitalMode = false;
+  document.getElementById("digitalViewer").hidden = true;
+  resetInvoiceUI();
+  setProgress(0, "Loading PDF engine…");
+  setStatus("Loading PDF engine…");
+
+  try {
+    const pdfjs = await ensurePdfJs();
+    if (runId !== state.runId) return;
+    setProgress(0.05, "Reading PDF…");
+    const arrayBuffer = await file.arrayBuffer();
+    if (runId !== state.runId) return;
+    const result = await extractPdfData(pdfjs, arrayBuffer, (progress) => {
+      if (runId !== state.runId) return;
+      if (progress && progress.pages) {
+        const page = Math.max(1, progress.page);
+        const pages = Math.max(1, progress.pages);
+        setProgress(0.15 + 0.85 * ((page - 1) / (pages - 1 || 1)), "Processing invoice… page " + page + " of " + pages);
+      } else if (progress && progress.total) {
+        setProgress(0.05 + 0.10 * Math.min(1, progress.loaded / progress.total), "Reading PDF…");
+      }
+    });
+    if (runId !== state.runId) return;
+    state.invoiceData = result;
+    renderReceipt(result);
+    renderQRCode(result);
+    startAnimation();
+    hideProgress();
+    els.printBtn.disabled = false;
+    setStatus("Receipt ready. You can print it.", "success");
+  } catch (err) {
+    if (runId !== state.runId) return;
+    state.invoiceData = null;
+    resetInvoiceUI();
+    setStatus(userMessage(err), "error");
+  } finally {
+    if (runId === state.runId) {
+      state.processing = false;
+      els.pdfFile.disabled = false;
+      els.browseBtn.disabled = false;
+      els.dropZone.classList.remove("busy");
+      els.printBtn.disabled = !state.invoiceData;
+    }
+  }
+}
+
+function clearAll() {
+  state.runId++;
+  state.processing = false;
+  state.invoiceData = null;
+  state.file = null;
+  if (state.animationTimer) {
+    clearTimeout(state.animationTimer);
+    state.animationTimer = null;
+  }
+  els.receipt.classList.remove("is-animating");
+  els.animationNote.hidden = true;
+  els.receipt.innerHTML = emptyStateHTML();
+  const qrSection = document.getElementById("qrSection");
+  if (qrSection) qrSection.hidden = true;
+  els.printBtn.disabled = true;
+  els.pdfFile.value = "";
+  els.pdfFile.disabled = false;
+  els.browseBtn.disabled = false;
+  els.dropZone.classList.remove("busy", "dragover");
+  hideProgress();
+  document.getElementById("digitalViewer").hidden = true;
+  setStatus("Upload a PDF to begin.");
+}
+
+const HEADER_SPECS = [
+  { key: "sr", sequences: [
+    [/^SR$/i, /^NO$/i],
+    [/^S\.?N\.?R?$/i, /^NO$/i],
+    [/^SR$/i], [/^S\.?N\.?R?$/i], [/^SL\.?/i]
+  ]},
+  { key: "hsn", sequences: [
+    [/^HSN$/i], [/^HSN\s*CODE$/i]
+  ]},
+  { key: "particulars", sequences: [
+    [/^PARTICULARS?$/i], [/^DESCRIPTION$/i], [/^ITEMS?$/i], [/^MEDICINES?$/i]
+  ]},
+  { key: "pack", sequences: [
+    [/^PACK$/i], [/^PACKING$/i]
+  ]},
+  { key: "batch", sequences: [
+    [/^BATCH$/i, /^NO$/i],
+    [/^LOT$/i, /^NO$/i],
+    [/^BATCH\s*NO$/i],
+    [/^BATCH$/i], [/^LOT\s*NO$/i], [/^BATCH\.?$/i]
+  ]},
+  { key: "exp", sequences: [
+    [/^EXP\.?$/i, /^DT$/i],
+    [/^EXPIRY$/i, /^DT$/i],
+    [/^EXP\.?\s*DT$/i],
+    [/^EXP\.?$/i], [/^EXPIRY$/i], [/^EXPIRY\.?\s*DT$/i]
+  ]},
+  { key: "mrp", sequences: [
+    [/^MRP$/i], [/^MAX\.?\s*RETAIL\.?\s*PRICE$/i]
+  ]},
+  { key: "qty", sequences: [
+    [/^QTY$/i], [/^QUANTITY$/i]
+  ]},
+  { key: "rate", sequences: [
+    [/^RATE$/i], [/^RATE\.?$/i]
+  ]},
+  { key: "dis", sequences: [
+    [/^DIS$/i, /^AMT$/i],
+    [/^DISC$/i, /^AMT$/i],
+    [/^DIS\s*AMT$/i],
+    [/^DISCOUNT$/i],
+    [/^DIS\.?$/i], [/^DISC\.?\s*AMT$/i]
+  ]},
+  { key: "amount", sequences: [
+    [/^AMOUNT$/i], [/^AMT$/i], [/^AMOUNT\.?$/i]
+  ]}
+];
+
+const CRITICAL_COLUMNS = new Set(["particulars", "batch", "mrp", "qty", "amount", "pack", "rate"]);
+
+function groupLines(items, tolerance) {
+  const limit = tolerance || 3;
+  const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const item of sorted) {
+    let line = lines.find((entry) => Math.abs(entry.y - item.y) <= limit);
+    if (line) line.items.push(item);
+    else lines.push({ y: item.y, items: [item] });
+  }
+  for (const line of lines) line.items.sort((a, b) => a.x - b.x);
+  lines.sort((a, b) => b.y - a.y);
+  return lines;
+}
+
+function buildColumns(headerItems) {
+  const tokens = headerItems
+    .map((item) => ({ text: item.str.trim().replace(/\.+$/, ""), x: item.x, w: item.w }))
+    .filter((token) => token.text);
+  const columns = [];
+  let index = 0;
+  while (index < tokens.length) {
+    let matched = null;
+    for (const spec of HEADER_SPECS) {
+      for (const sequence of spec.sequences) {
+        if (sequence.length === 1) {
+          if (sequence[0].test(tokens[index].text)) {
+            matched = { spec: spec, tokens: [tokens[index]] };
+            break;
+          }
+        } else if (index + sequence.length - 1 < tokens.length) {
+          let ok = true;
+          for (let offset = 0; offset < sequence.length; offset++) {
+            if (!sequence[offset].test(tokens[index + offset].text)) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) {
+            matched = { spec: spec, tokens: tokens.slice(index, index + sequence.length) };
+            break;
+          }
+        }
+        if (matched) break;
+      }
+      if (matched) break;
+    }
+    if (matched) {
+      const first = matched.tokens[0];
+      const last = matched.tokens[matched.tokens.length - 1];
+      columns.push({ key: matched.spec.key, x0: first.x, x1: last.x + last.w });
+      index += matched.tokens.length;
+    } else {
+      index++;
+    }
+  }
+  const byKey = new Map();
+  for (const column of columns) {
+    const previous = byKey.get(column.key);
+    if (!previous || column.x0 > previous.x0) byKey.set(column.key, column);
+  }
+  const sorted = [...byKey.values()].sort((a, b) => a.x0 - b.x0);
+  for (let i = 0; i < sorted.length; i++) {
+    sorted[i].left = i === 0 ? -Infinity : sorted[i].x0;
+    sorted[i].right = i === sorted.length - 1 ? Infinity : sorted[i + 1].x0;
+  }
+  return sorted;
+}
+
+function assignLine(items, columns) {
+  const assigned = new Map();
+  for (const item of [...items].sort((a, b) => a.x - b.x)) {
+    const center = item.x + item.w / 2;
+    let best = null;
+    let bestDist = Infinity;
+    let inRange = false;
+    for (const column of columns) {
+      if (center >= column.left && center <= column.right) {
+        best = column;
+        inRange = true;
+        break;
+      }
+      const dist = center < column.left ? column.left - center : center - column.right;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = column;
+      }
+    }
+    if (!inRange && bestDist > 60) continue;
+    if (!assigned.has(best.key)) assigned.set(best.key, []);
+    assigned.get(best.key).push(item);
+  }
+  return assigned;
+}
+
+const cellText = (map, key) => (map.get(key) || []).map((item) => item.str).join(" ").replace(/\s+/g, " ").trim();
+
+function parseAmount(text) {
+  if (text == null) return null;
+  const cleaned = String(text).replace(/(?:rs\.?|inr|₹)\s*/gi, "").replace(/,/g, "").trim();
+  if (!cleaned) return null;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : null;
+}
+
+function parseSr(text) {
+  if (text == null) return null;
+  const match = String(text).trim().match(/^(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function appendWrapped(current, part) {
+  if (!current) return part;
+  if (current.endsWith("-") && !part.startsWith("-")) return current.slice(0, -1) + part;
+  return current + " " + part;
+}
+
+const SUMMARY_PATTERN = /^(summary|total|sub\s*total|grand\s*total|net\s*amount|net|discount|taxable\s*(?:amount|value)|sgst|cgst|igst|paid\s*amount|paid|due\s*amount|due|balance|payment\s*status|status)\b/i;
+
+function isSummaryLine(map) {
+  const sr = cellText(map, "sr");
+  const particulars = cellText(map, "particulars");
+  if (parseSr(sr) !== null && parseAmount(cellText(map, "amount")) !== null) return false;
+  if (particulars && SUMMARY_PATTERN.test(particulars)) return true;
+  if (sr && SUMMARY_PATTERN.test(sr)) return true;
+  if (!particulars && !sr) {
+    for (const key of ["mrp", "qty", "rate", "dis", "amount"]) {
+      if (parseAmount(cellText(map, key)) !== null) return true;
+    }
+  }
+  return false;
+}
+
+function parsePage(items) {
+  const lines = groupLines(items);
+  const candidates = [{ lines: lines, headerIndex: -1, cols: [] }];
+  for (let index = 0; index < lines.length; index++) {
+    const merged = {
+      y: lines[index].y,
+      items: [...lines[index].items, ...(lines[index - 1]?.items || []), ...(lines[index + 1]?.items || [])].sort((a, b) => a.x - b.x)
+    };
+    candidates.push({
+      lines: [...lines.slice(0, index), merged, ...lines.slice(index + 1)],
+      headerIndex: index,
+      cols: buildColumns(merged.items)
+    });
+  }
+  let best = { score: -1, headerIndex: -1, cols: [] };
+  for (const candidate of candidates) {
+    for (let index = 0; index < candidate.lines.length; index++) {
+      if (candidate.headerIndex !== -1 && index !== candidate.headerIndex) continue;
+      const line = candidate.lines[index];
+      const cols = candidate.headerIndex === -1 ? buildColumns(line.items) : candidate.cols;
+      const keys = new Set(cols.map((column) => column.key));
+      const score = [...CRITICAL_COLUMNS].filter((key) => keys.has(key)).length;
+      if (score > best.score) best = { score: score, headerIndex: index, cols: cols };
+    }
+  }
+  if (best.score < CRITICAL_COLUMNS.size) {
+    return { rows: [] };
+  }
+
+  const columns = best.cols;
+  const rows = [];
+  let current = null;
+  let currentNameX = null;
+  let lastRowY = null;
+  for (let index = best.headerIndex + 1; index < lines.length; index++) {
+    const line = lines[index];
+    const map = assignLine(line.items, columns);
+    const srText = cellText(map, "sr");
+    const amount = parseAmount(cellText(map, "amount"));
+    const particulars = cellText(map, "particulars");
+    const batch = cellText(map, "batch");
+    const mrp = parseAmount(cellText(map, "mrp"));
+    const qty = parseAmount(cellText(map, "qty"));
+    if (isSummaryLine(map)) break;
+    const sr = parseSr(srText);
+    const isRow = sr !== null || (particulars && (amount !== null || batch || mrp !== null || qty !== null));
+    if (isRow) {
+      const nameItems = map.get("particulars") || [];
+      current = { sr: sr, name: particulars || "", batch: batch || "", mrp: mrp, qty: qty, amount: amount };
+      currentNameX = nameItems.length ? nameItems[0].x : (map.get("sr") || [])[0]?.x ?? null;
+      lastRowY = line.y;
+      rows.push(current);
+    } else if (current && lastRowY !== null && Math.abs(line.y - lastRowY) <= 40) {
+      const nameItems = map.get("particulars") || [];
+      const isContinuation = nameItems.length
+        ? Math.abs(nameItems[0].x - currentNameX) <= 8
+        : line.items.length === 1
+          && currentNameX !== null
+          && Math.abs(line.items[0].x - currentNameX) <= 8
+          && !/^\d/.test(line.items[0].str);
+      if (isContinuation) {
+        const part = particulars || line.items.map((item) => item.str).join(" ");
+        const lastWord = current.name.split(/\s+/).filter(Boolean).pop();
+        if (part !== lastWord) current.name = appendWrapped(current.name, part);
+      } else {
+        break;
+      }
+    } else {
+      break;
+    }
+  }
+  return { rows: rows };
+}
+
+function findMetadata(lines) {
+  const get = (pattern) => {
+    for (const line of lines) {
+      const text = line.items.map((item) => item.str).join(" ");
+      const match = text.match(pattern);
+      if (match) return match[1].trim();
+    }
+    return null;
+  };
+  return {
+    invoiceNo: get(/\b(?:invoice|bill)\s*(?:#|no\.?|number)?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\/\-_\.]{2,})/i),
+    date: get(/\bdate\s*[:\-]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4})/i),
+    time: get(/\btime\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i),
+    patient: (() => {
+      const value = get(/\bpatient\s*(?:name)?\s*[:\-]\s*(.+?)(?:\s+(?:D\.?\s*L\.?|Invoice\s*No|Date|Time|Phone|Mobile|Age|Gender|Address|Email)\b.*)?$/i);
+      return value ? value.trim() : null;
+    })(),
+    dlNo: get(/\bD\.?\s*L\.?\s*(?:#|no\.?)?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\/\-_\.]{2,})/i)
+  };
+}
+
+function findSummary(lines) {
+  const values = {};
+  const labels = [
+    ["taxable", /\btaxable\s*(?:amount|value)\b/i],
+    ["sgst", /\bsgst\b/i],
+    ["cgst", /\bcgst\b/i],
+    ["igst", /\bigst\b/i],
+    ["subtotal", /\bsub\s*total\b/i],
+    ["discount", /\bdiscount\b/i],
+    ["net", /\bnet\s*(?:amount|total)\b/i],
+    ["paid", /\bpaid\s*(?:amount|value)\b/i],
+    ["due", /\bdue\s*(?:amount|value)\b/i]
+  ];
+  const nextLabelRe = /\b(?:taxable\s*(?:amount|value)?|sgst|cgst|igst|sub\s*total|discount|net\s*(?:amount|total)?|paid\s*(?:amount|value)?|due\s*(?:amount|value)?)\b/i;
+  const numRe = /(?:(?:rs\.?|inr|₹)\s*)?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/gi;
+  const numOneRe = /(?:(?:rs\.?|inr|₹)\s*)?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/i;
+  for (const entry of labels) {
+    const key = entry[0];
+    const pattern = entry[1];
+    let resolved = false;
+    for (let li = 0; li < lines.length && !resolved; li++) {
+      const line = lines[li];
+      const text = line.items.map((item) => item.str).join(" ");
+      const m = text.match(pattern);
+      if (!m) continue;
+      const after = text.slice(m.index + m[0].length);
+      const nextLabel = after.match(nextLabelRe);
+      const segment = nextLabel ? after.slice(0, nextLabel.index) : after;
+      const numbers = [...segment.matchAll(numRe)];
+      if (numbers.length) {
+        const value = Number(numbers[numbers.length - 1][1].replace(/,/g, ""));
+        if (Number.isFinite(value)) { values[key] = value; resolved = true; break; }
+      }
+      let labelX = null;
+      for (const item of line.items) {
+        const itemMatch = item.str.match(pattern);
+        if (itemMatch) {
+          const charWidth = (item.w || 0) / Math.max(item.str.length, 1);
+          labelX = item.x + itemMatch.index * charWidth + (itemMatch[0].length * charWidth) / 2;
+          break;
+        }
+      }
+      if (labelX === null) continue;
+      for (const adj of [lines[li + 1], lines[li - 1]]) {
+        if (!adj) continue;
+        let bestNum = null;
+        let bestDist = Infinity;
+        for (const item of adj.items) {
+          const m = item.str.match(numOneRe);
+          if (!m) continue;
+          const cx = item.x + (item.w || 0) / 2;
+          const dist = Math.abs(cx - labelX);
+          if (dist < bestDist) { bestDist = dist; bestNum = Number(m[1].replace(/,/g, "")); }
+        }
+        if (bestNum != null && Number.isFinite(bestNum)) { values[key] = bestNum; resolved = true; break; }
+      }
+    }
+  }
+  const statusLine = lines.find((line) => /\bpayment\s*status\b/i.test(line.items.map((item) => item.str).join(" ")));
+  if (statusLine) {
+    const text = statusLine.items.map((item) => item.str).join(" ");
+    const match = text.match(/\bpayment\s*status\b\s*:?\s*([A-Za-z]+)/i);
+    if (match) values.status = match[1].toUpperCase();
+  }
+  // Extract invoice-level GST percentage if present
+  for (const line of lines) {
+    const text = line.items.map((item) => item.str).join(" ");
+    const match = text.match(/\b(?:gst|tax)\s*(?:%|percentage)?\s*[:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)\s*%/i);
+    if (match) { values.gstPercentage = match[1]; break; }
+  }
+  return values;
+}
+
+async function extractPdfData(pdfjsLib, data, onProgress) {
+  const loadingTask = pdfjsLib.getDocument({ data: data });
+  if (onProgress) loadingTask.onProgress = onProgress;
+  const document = await loadingTask.promise;
+  const pages = [];
+  try {
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items = content.items
+        .filter((item) => item.str && item.str.trim())
+        .map((item) => {
+          const transform = item.transform || [1, 0, 0, 1, 0, 0];
+          return {
+            str: item.str,
+            x: transform[4],
+            y: transform[5],
+            w: item.width || 0,
+            h: item.height || 8
+          };
+        });
+      let images = 0;
+      try { images = (await page.getImages())?.length || 0; } catch (error) { images = 0; }
+      pages.push({
+        pageNumber: pageNumber,
+        items: items,
+        images: images,
+        textLength: items.reduce((sum, item) => sum + item.str.trim().length, 0)
+      });
+      if (onProgress) onProgress({ page: pageNumber, pages: document.numPages });
+    }
+  } finally {
+    try { await document.destroy(); } catch (error) {}
+  }
+
+  const allLines = pages.flatMap((page) => groupLines(page.items));
+  const metadata = findMetadata(allLines);
+  const rows = [];
+  for (const page of pages) rows.push(...parsePage(page.items).rows);
+  const summary = findSummary(allLines);
+  const totalText = pages.reduce((sum, page) => sum + page.textLength, 0);
+  if (rows.length === 0) {
+    const imageOnly = pages.length > 0 && pages.every((page) => page.images > 0 && page.textLength === 0);
+    if (imageOnly || totalText < 80) {
+      const err = new Error("SCANNED");
+      err.code = "SCANNED";
+      throw err;
+    }
+    const err = new Error("No medicine rows were found in the invoice table. Please check that this is a text-based SPIRALS invoice.");
+    err.code = "NO_ROWS";
+    throw err;
+  }
+  return {
+    invoiceNo: metadata.invoiceNo,
+    invoiceDate: metadata.date,
+    invoiceTime: metadata.time,
+    patientName: metadata.patient,
+    dlNo: metadata.dlNo,
+    medicines: rows.map((row) => ({
+      medicineName: row.name,
+      batchNumber: row.batch,
+      mrp: row.mrp,
+      quantity: row.qty,
+      amount: row.amount,
+      gstPercentage: null
+    })),
+    financialSummary: {
+      taxableAmount: summary.taxable,
+      gstPercentage: summary.gstPercentage || null,
+      sgst: summary.sgst,
+      cgst: summary.cgst,
+      igst: summary.igst,
+      subtotal: summary.subtotal,
+      discount: summary.discount,
+      netAmount: summary.net,
+      paidAmount: summary.paid,
+      dueAmount: summary.due,
+      paymentStatus: summary.status
+    }
+  };
+}
+
+els.pdfFile.addEventListener("change", (event) => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (file) handleFile(file);
+});
+
+els.browseBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  els.pdfFile.click();
+});
+
+els.dropZone.addEventListener("click", (event) => {
+  if (event.target.closest("button")) return;
+  els.pdfFile.click();
+});
+
+els.dropZone.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    els.pdfFile.click();
+  }
+});
+
+let dragDepth = 0;
+els.dropZone.addEventListener("dragenter", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  dragDepth++;
+  els.dropZone.classList.add("dragover");
+});
+els.dropZone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+});
+els.dropZone.addEventListener("dragleave", (event) => {
+  event.preventDefault();
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) els.dropZone.classList.remove("dragover");
+});
+els.dropZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  dragDepth = 0;
+  els.dropZone.classList.remove("dragover");
+  const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+window.addEventListener("dragover", (event) => event.preventDefault());
+window.addEventListener("drop", (event) => event.preventDefault());
+
+function printReceipt() {
+  if (!state.invoiceData) return;
+  const heightPx = els.receipt.offsetHeight + 4;
+  const heightMM = (heightPx * 25.4 / 96).toFixed(2);
+  let style = document.getElementById("printPageStyle");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "printPageStyle";
+    document.head.appendChild(style);
+  }
+  style.textContent = "@page { size: 58mm " + heightMM + "mm; margin: 0; }";
+  const restore = () => {
+    style.textContent = "@page { size: 58mm 200mm; margin: 0; }";
+    window.removeEventListener("afterprint", restore);
+  };
+  window.addEventListener("afterprint", restore, { once: true });
+  window.print();
+}
+
+els.printBtn.addEventListener("click", printReceipt);
+els.clearBtn.addEventListener("click", clearAll);
+document.getElementById("downloadPdfBtn").addEventListener("click", downloadDigitalPdf);
+document.getElementById("printDigitalBtn").addEventListener("click", () => window.print());
+document.getElementById("backToHomeBtn").addEventListener("click", () => {
+  document.getElementById("digitalViewer").hidden = true;
+  document.querySelector("header").hidden = false;
+  document.querySelector("main").hidden = false;
+  state.digitalMode = false;
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "";
+  history.replaceState(null, "", url.pathname);
+});
+
+function initDigitalMode() {
+  const params = new URLSearchParams(location.search);
+  const encoded = params.get("data");
+  const viewer = document.getElementById("digitalViewer");
+  const header = document.querySelector("header");
+  const main = document.querySelector("main");
+  if (!encoded) return;
+  viewer.hidden = false;
+  header.hidden = true;
+  main.hidden = true;
+  state.digitalMode = true;
+  renderDigitalReceipt(encoded);
+}
+
+initDigitalMode();
+loadPdfJs().catch(() => {});
+loadQrCodeLib().catch(() => {});
+</script>
+</body>
+</html>
