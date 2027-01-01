@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6f2">
+<title>Digital Receipt · Banamali Medical Hall</title>
+<style>
+:root{--ink:#17231d;--muted:#66736b;--line:#dce4dd;--green:#176b45;--bg:#f4f6f2}
+*{box-sizing:border-box}body{margin:0;padding:24px 14px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.shell{max-width:520px;margin:24px auto}.receipt{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 18px 50px #1b302014}
+.head{text-align:center}.mark{width:54px;height:54px;border-radius:16px;background:#e8f3ec;color:var(--green);display:grid;place-items:center;font-size:29px;font-weight:800;margin:0 auto 10px}.head h1{font-size:22px;line-height:1.2;margin:0}.head p{font-size:12px;color:var(--muted);margin:5px 0}
+.eyebrow{text-align:center;font-size:11px;letter-spacing:.13em;font-weight:800;color:var(--green);margin:16px 0 8px}.rule{border-top:1px dashed #b9c5bb;margin:17px 0}.section{font-size:11px;letter-spacing:.08em;color:#77837a;font-weight:800;margin-bottom:9px}
+.line{display:flex;justify-content:space-between;gap:15px;padding:5px 0;font-size:14px}.line span:first-child{color:var(--muted)}.line strong{text-align:right;overflow-wrap:anywhere}
+.amount{text-align:center;background:#f0f7f1;border:1px solid #dcece0;border-radius:13px;padding:17px;margin:12px 0}.amount small{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em;font-weight:800}.amount strong{font-size:32px;line-height:1.35;color:var(--green)}
+.status{display:inline-block;border-radius:99px;padding:5px 12px;background:#fff3dc;color:#895a10;font-size:11px;font-weight:800;letter-spacing:.06em}.status.paid{background:#e7f5eb;color:#176b45}.status.partial{background:#edf1ff;color:#4054a0}
+.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}.actions{display:flex;gap:9px;margin-top:14px}.actions button{flex:1;border:0;border-radius:10px;padding:12px;background:#176b45;color:#fff;font-weight:700;cursor:pointer}.actions button.secondary{background:#e9eee9;color:var(--ink)}.error{background:#fff;border:1px solid #f0d0ce;border-radius:14px;padding:22px;color:#963a35;text-align:center}
+@media print{@page{size:auto;margin:12mm}body{background:#fff;padding:0}.shell{margin:0 auto}.receipt{box-shadow:none;border:0;padding:0}.actions{display:none}}
+</style>
+</head>
+<body><main class="shell"><div id="app"><div class="error">Loading digital receipt…</div></div></main>
+<script>
+"use strict";
+const SHOP={name:"BANAMALI MEDICAL HALL",address:"Jalefa Bazar, Sabroom, South Tripura",phone:"8014089096",email:"tarapadachakraborty1968@gmail.com",logo:""};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>n===null||n===undefined||n===""||!Number.isFinite(Number(n))?"—":"₹"+Number(n).toFixed(2);
+function decode(s){const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b+"=".repeat((4-b.length%4)%4));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes));}
+function render(){const raw=location.hash.slice(1);if(!raw)throw new Error("No receipt data was found in this QR link. Please scan the QR printed on the original bill.");const d=decode(raw);if(d.v!==1)throw new Error("This receipt link uses an unsupported format.");const status=String(d.st||"Not recorded");const statusClass=/paid/i.test(status)&&!/unpaid/i.test(status)?"paid":/partial/i.test(status)?"partial":"";const logo=SHOP.logo?`<img src="${esc(SHOP.logo)}" alt="Shop logo" style="max-width:58px;max-height:58px;object-fit:contain;margin:0 auto 10px;display:block">`:'<div class="mark">+</div>';
+document.getElementById("app").innerHTML=`<article class="receipt"><header class="head">${logo}<h1>${esc(SHOP.name)}</h1><p>${esc(SHOP.address)}</p><p>Mobile: ${esc(SHOP.phone)}</p><p>${esc(SHOP.email)}</p><div class="eyebrow">OFFICIAL DIGITAL CASH MEMO</div></header><div class="rule"></div><section><div class="section">INVOICE DETAILS</div><div class="line"><span>Invoice number</span><strong>${esc(d.i||"—")}</strong></div><div class="line"><span>Invoice date</span><strong>${esc(d.dt||"—")}</strong></div><div class="line"><span>Invoice time</span><strong>${esc(d.tm||"—")}</strong></div></section><div class="rule"></div><section><div class="section">PATIENT DETAILS</div><div class="line"><span>Patient name</span><strong>${esc(d.p||"—")}</strong></div></section><div class="rule"></div><section><div class="section">BILL SUMMARY</div><div class="line"><span>Subtotal</span><strong>${money(d.s)}</strong></div><div class="line"><span>Discount</span><strong>−${money(d.dc??0)}</strong></div><div class="amount"><small>NET BILL AMOUNT</small><strong>${money(d.n)}</strong></div><div class="line"><span>Amount paid</span><strong>${money(d.pa)}</strong></div><div class="line"><span>Balance due</span><strong>${money(d.du)}</strong></div><div class="line"><span>Payment status</span><strong><span class="status ${statusClass}">${esc(status.toUpperCase())}</span></strong></div><div class="line"><span>Payment mode</span><strong>${esc(d.pm||"Not recorded")}</strong></div></section><div class="rule"></div><footer class="footer"><strong>Thank you for visiting ${esc(SHOP.name)}.</strong><br>This is a digitally generated bill summary.<br>Medicine details are available on the printed receipt.</footer></article><div class="actions"><button onclick="window.print()">Print / Save PDF</button><button class="secondary" onclick="location.href=location.pathname">Close receipt</button></div>`;}
+try{render()}catch(e){document.getElementById("app").innerHTML=`<div class="error"><strong>Unable to display receipt</strong><p>${esc(e.message)}</p></div>`;}
+</script></body></html>
