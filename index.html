@@ -457,6 +457,21 @@ const SHOP_CONFIG_VERSION = 1;
 
 const HEADER_SPECS = [
   {
+    key: "sr",
+    sequences: [
+      [/sr\s*no?/i],
+      [/serial\s*no?/i],
+      [/s\.?r\.?/i],
+    ]
+  },
+  {
+    key: "hsn",
+    sequences: [
+      [/hsn/i],
+      [/hsn\s*no?/i],
+    ]
+  },
+  {
     key: "particulars",
     sequences: [
       [/particulars?/i],
@@ -485,6 +500,14 @@ const HEADER_SPECS = [
     ]
   },
   {
+    key: "disAmt",
+    sequences: [
+      [/dis\s*amt/i],
+      [/discount\s*amt/i],
+      [/discount\s*amount/i],
+    ]
+  },
+  {
     key: "amount",
     sequences: [
       [/amount/i],
@@ -502,6 +525,14 @@ const HEADER_SPECS = [
     key: "pack",
     sequences: [
       [/pack/i],
+    ]
+  },
+  {
+    key: "expDt",
+    sequences: [
+      [/exp\.?\s*dt/i],
+      [/expiry/i],
+      [/expiry\s*date/i],
     ]
   }
 ];
@@ -946,6 +977,7 @@ function userMessage(err) {
   if (err.code === "NO_TEXT") return "This PDF has no selectable text. It may be scanned or image-only; OCR is not included, so no receipt was generated.";
   if (err.code === "METADATA_FAILED") return "Could not identify the invoice number or date. Please check that this is a readable SPIRALS invoice PDF.";
   if (err.code === "MISSING_MEDNAME") return message || "One or more medicine names could not be extracted.";
+  if (err.code === "INCOMPLETE_ROWS") return message || "Medicine extraction appears incomplete. Please verify the invoice before generating the receipt.";
   if (err.code === "NO_ROWS") return message || "We could not find the medicine table in this PDF. Please check that it is a text-based SPIRALS invoice.";
   if (err.code === "PDFJS_LOAD_FAILED") return "Could not load PDF.js. Check your internet connection and try again.";
   if (err.message === "QR_CODE_FAILED") return "The mandatory QR code could not be generated. Check your internet connection and reload; the receipt was not enabled for printing.";
@@ -1034,76 +1066,76 @@ function hasRequiredColumns(columns) {
   return keys.has("particulars") &&
     keys.has("qty") &&
     keys.has("amount") &&
-    ["batch", "mrp", "rate", "pack"].some((key) => keys.has(key));
+    ["batch", "mrp", "rate", "pack", "sr", "hsn", "disAmt", "expDt"].some((key) => keys.has(key));
 }
 
 function groupLines(items, tolerance) {
-  const limit = tolerance || 3;
+  // PDF text baselines can vary slightly between columns. A modest tolerance
+  // keeps cells on the same visual row without merging adjacent medicine rows.
+  const limit = Number.isFinite(tolerance) ? tolerance : 4;
   const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
   const lines = [];
   for (const item of sorted) {
     let line = lines.find((entry) => Math.abs(entry.y - item.y) <= limit);
-    if (line) line.items.push(item);
-    else lines.push({ y: item.y, items: [item] });
+    if (line) {
+      line.items.push(item);
+      // Keep a representative baseline that reduces drift as items are added.
+      line.y = (line.y * (line.items.length - 1) + item.y) / line.items.length;
+    } else {
+      lines.push({ y: item.y, items: [item] });
+    }
   }
   for (const line of lines) line.items.sort((a, b) => a.x - b.x);
   lines.sort((a, b) => b.y - a.y);
   return lines;
 }
 
-function buildColumns(headerItems) {
-  const tokens = headerItems
-    .map((item) => ({ text: item.str.trim().replace(/\.+$/, ""), x: item.x, w: item.w }))
+function buildColumns(headerItems, prevColumns) {
+  const items = Array.isArray(headerItems) ? headerItems : [];
+  const tokens = items
+    .map((item) => ({ text: String(item.str || "").trim().replace(/[.:]+$/, ""), x: item.x, w: item.w || 0 }))
     .filter((token) => token.text);
+
+  // A continuation page may omit its table heading. Only then reuse the
+  // previous page's column positions; a visible new header must be re-detected.
+  if (!tokens.length) {
+    return prevColumns && prevColumns.length
+      ? prevColumns.map((col) => ({ ...col }))
+      : [];
+  }
+
   const columns = [];
-  let index = 0;
-  // Collect all token positions without requiring exact sequential matching
-  // Try to match each header spec regardless of position
   const matchedSpecs = new Set();
   for (const spec of HEADER_SPECS) {
-    // Try single-token sequences first
     for (const sequence of spec.sequences) {
-      if (sequence.length === 1) {
-        for (let i = 0; i < tokens.length; i++) {
-          if (sequence[0].test(tokens[i].text) && !matchedSpecs.has(spec.key)) {
-            matchedSpecs.add(spec.key);
-            columns.push({ key: spec.key, x0: tokens[i].x, x1: tokens[i].x + tokens[i].w });
-            break;
-          }
-        }
-      } else {
-        // For multi-token sequences, try to find them in order
-        for (let i = 0; i <= tokens.length - sequence.length; i++) {
-          let ok = true;
-          for (let offset = 0; offset < sequence.length; offset++) {
-            if (!sequence[offset].test(tokens[i + offset].text)) {
-              ok = false;
-              break;
-            }
-          }
-          if (ok && !matchedSpecs.has(spec.key)) {
-            matchedSpecs.add(spec.key);
+      const maxWindow = Math.min(3, tokens.length);
+      let matched = false;
+      for (let size = 1; size <= maxWindow && !matched; size++) {
+        for (let i = 0; i <= tokens.length - size; i++) {
+          const combined = tokens.slice(i, i + size).map((token) => token.text).join(" ").replace(/\s+/g, " ").trim();
+          if (sequence.length === 1 && sequence[0].test(combined)) {
             const first = tokens[i];
-            const last = tokens[i + sequence.length - 1];
+            const last = tokens[i + size - 1];
             columns.push({ key: spec.key, x0: first.x, x1: last.x + last.w });
+            matchedSpecs.add(spec.key);
+            matched = true;
             break;
           }
         }
       }
+      if (matched) break;
     }
   }
-  // Also try matching tokens that weren't caught by sequences
-  // Sort by x position
-  columns.sort((a, b) => a.x0 - b.x0);
+
   const byKey = new Map();
   for (const column of columns) {
     const previous = byKey.get(column.key);
-    if (!previous || column.x0 > previous.x0) byKey.set(column.key, column);
+    if (!previous || column.x0 < previous.x0) byKey.set(column.key, column);
   }
   const sorted = [...byKey.values()].sort((a, b) => a.x0 - b.x0);
   for (let i = 0; i < sorted.length; i++) {
-    sorted[i].left = i === 0 ? -Infinity : sorted[i].x0;
-    sorted[i].right = i === sorted.length - 1 ? Infinity : sorted[i + 1].x0;
+    sorted[i].left = i === 0 ? -Infinity : (sorted[i - 1].x0 + sorted[i].x0) / 2;
+    sorted[i].right = i === sorted.length - 1 ? Infinity : (sorted[i].x0 + sorted[i + 1].x0) / 2;
   }
   return sorted;
 }
@@ -1111,12 +1143,12 @@ function buildColumns(headerItems) {
 function assignLine(items, columns) {
   const assigned = new Map();
   for (const item of [...items].sort((a, b) => a.x - b.x)) {
-    const center = item.x + item.w / 2;
+    const center = item.x + (item.w || 0) / 2;
     let best = null;
     let bestDist = Infinity;
     let inRange = false;
     for (const column of columns) {
-      if (center >= column.left && center <= column.right) {
+      if (center >= column.left && center < column.right) {
         best = column;
         inRange = true;
         break;
@@ -1127,7 +1159,7 @@ function assignLine(items, columns) {
         best = column;
       }
     }
-    if (!inRange && bestDist > 60) continue;
+    if (!best || (!inRange && bestDist > 60)) continue;
     if (!assigned.has(best.key)) assigned.set(best.key, []);
     assigned.get(best.key).push(item);
   }
@@ -1161,45 +1193,61 @@ const SUMMARY_PATTERN = /^(summary|total|sub\s*total|grand\s*total|net\s*amount|
 function isSummaryLine(map) {
   const sr = cellText(map, "sr");
   const particulars = cellText(map, "particulars");
-  const amount = parseAmount(cellText(map, "amount"));
-  if (parseSr(sr) !== null && amount !== null) return false;
+  if (parseSr(sr) !== null) return false;
   if (particulars && SUMMARY_PATTERN.test(particulars)) return true;
   if (sr && SUMMARY_PATTERN.test(sr)) return true;
   if (!particulars && !sr) {
-    for (const key of ["mrp", "qty", "rate", "dis", "amount"]) {
+    for (const key of ["mrp", "qty", "rate", "disAmt", "amount"]) {
       if (parseAmount(cellText(map, key)) !== null) return true;
     }
   }
   return false;
 }
 
-function parsePage(items) {
+// Prevent SPIRALS table headings from being mistaken for medicine rows when
+// PDF text baselines cause the detected header line to enter the row loop.
+function isTableHeaderLine(map) {
+  if (parseSr(cellText(map, "sr")) !== null) return false;
+
+  const headerLabels = /^(?:sr\.?|sr\s*no\.?|serial\s*no\.?|hsn(?:\s*no\.?)?|particulars?|pack|batch(?:\s*no\.?)?|exp\.?\s*dt\.?|expiry(?:\s*date)?|mrp|qty|quantity|rate|price|dis\s*amt|discount\s*(?:amt|amount)|amount|total)$/i;
+  const values = [...map.values()]
+    .map((items) => items.map((item) => item.str).join(" ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+
+  const particulars = cellText(map, "particulars").replace(/\s+/g, " ").trim();
+  const batch = cellText(map, "batch").replace(/\s+/g, " ").trim();
+  if (/^particulars?$/i.test(particulars) || /^batch\s*(?:no\.?)?$/i.test(batch)) return true;
+
+  return values.filter((value) => headerLabels.test(value)).length >= 2;
+}
+
+function parsePage(items, prevColumns) {
   const lines = groupLines(items);
-  const candidates = [{ lines: lines, headerIndex: -1, cols: [] }];
-  for (let index = 0; index < lines.length; index++) {
-    const merged = {
-      y: lines[index].y,
-      items: [...lines[index].items, ...(lines[index - 1]?.items || []), ...(lines[index + 1]?.items || [])].sort((a, b) => a.x - b.x)
-    };
-    candidates.push({
-      lines: [...lines.slice(0, index), merged, ...lines.slice(index + 1)],
-      headerIndex: index,
-      cols: buildColumns(merged.items)
-    });
-  }
   let best = { score: -1, headerIndex: -1, cols: [] };
-  for (const candidate of candidates) {
-    for (let index = 0; index < candidate.lines.length; index++) {
-      if (candidate.headerIndex !== -1 && index !== candidate.headerIndex) continue;
-      const line = candidate.lines[index];
-      const cols = candidate.headerIndex === -1 ? buildColumns(line.items) : candidate.cols;
-      const keys = new Set(cols.map((column) => column.key));
-      const score = [...keys].length + (hasRequiredColumns(keys) ? 100 : 0);
-      if (score > best.score) best = { score: score, headerIndex: index, cols: cols };
+
+  // Headers may be split over adjacent PDF text lines, so evaluate a small
+  // three-line window around each candidate baseline.
+  for (let index = 0; index < lines.length; index++) {
+    const mergedItems = [
+      ...(lines[index - 1]?.items || []),
+      ...lines[index].items,
+      ...(lines[index + 1]?.items || [])
+    ].sort((a, b) => a.x - b.x);
+    const cols = buildColumns(mergedItems, null);
+    const keys = new Set(cols.map((column) => column.key));
+    const score = keys.size + (hasRequiredColumns(keys) ? 100 : 0);
+    if (score > best.score && hasRequiredColumns(keys)) {
+      best = { score, headerIndex: index, cols };
     }
   }
+
+  // If this page has no repeated header, use the previous page's column map
+  // and process from its first line (do not accidentally skip the first row).
   if (!hasRequiredColumns(best.cols)) {
-    return { rows: [] };
+    if (!prevColumns || !hasRequiredColumns(prevColumns)) {
+      return { rows: [], cols: [], isNewPage: true };
+    }
+    best = { score: 0, headerIndex: -1, cols: prevColumns.map((col) => ({ ...col })) };
   }
 
   const columns = best.cols;
@@ -1207,45 +1255,122 @@ function parsePage(items) {
   let current = null;
   let currentNameX = null;
   let lastRowY = null;
+
+  const flushCurrent = () => {
+    if (current && (current.sr !== null || current.name.trim())) rows.push(current);
+    current = null;
+    currentNameX = null;
+    lastRowY = null;
+  };
+
+  const startRow = (map, line, sr, particulars, batch, mrp, rate, qty, amount, dis) => {
+    const nameItems = map.get("particulars") || [];
+    const name = particulars.trim().replace(/\s+/g, " ");
+    current = {
+      sr,
+      name,
+      batch: batch || "",
+      mrp,
+      rate,
+      qty,
+      amount,
+      dis
+    };
+    currentNameX = nameItems.length ? nameItems[0].x : (columns.find((col) => col.key === "particulars")?.x0 ?? null);
+    lastRowY = line.y;
+  };
+
   for (let index = best.headerIndex + 1; index < lines.length; index++) {
     const line = lines[index];
     const map = assignLine(line.items, columns);
-    const srText = cellText(map, "sr");
-    const amount = parseAmount(cellText(map, "amount"));
+    const sr = parseSr(cellText(map, "sr"));
     const particulars = cellText(map, "particulars");
     const batch = cellText(map, "batch");
     const mrp = parseAmount(cellText(map, "mrp"));
     const rate = parseAmount(cellText(map, "rate"));
     const qty = parseAmount(cellText(map, "qty"));
-    if (isSummaryLine(map)) break;
-    const sr = parseSr(srText);
-    const isRow = sr !== null || (particulars && (amount !== null || batch || mrp !== null || qty !== null));
-    if (isRow) {
-      const nameItems = map.get("particulars") || [];
-      current = { sr: sr, name: particulars || "", batch: batch || "", mrp: mrp, rate: rate, qty: qty, amount: amount };
-      currentNameX = nameItems.length ? nameItems[0].x : (map.get("sr") || [])[0]?.x ?? null;
+    const amount = parseAmount(cellText(map, "amount"));
+    const dis = parseAmount(cellText(map, "disAmt"));
+
+    // Ignore invoice table headings before any medicine-row or continuation
+    // logic can interpret labels such as PARTICULARS and BATCH NO. as data.
+    if (isTableHeaderLine(map)) continue;
+
+    const hasNumericData = [mrp, rate, qty, amount, dis].some((value) => value !== null) || !!batch;
+    const hasMedicineText = /[A-Za-z]/.test(particulars);
+    const closeToCurrent = current && lastRowY !== null && Math.abs(line.y - lastRowY) <= 42;
+
+    // Some PDFs place the medicine description and numeric cells on slightly
+    // different baselines. Attach a nearby numeric-only line to a pending row.
+    const numericOnlyContinuation = closeToCurrent && !particulars && hasNumericData &&
+      Math.abs(line.y - lastRowY) <= 14;
+    if (numericOnlyContinuation) {
+      if (mrp !== null) current.mrp = mrp;
+      if (rate !== null) current.rate = rate;
+      if (qty !== null) current.qty = qty;
+      if (amount !== null) current.amount = amount;
+      if (dis !== null) current.dis = dis;
+      if (batch) current.batch = batch;
       lastRowY = line.y;
-      rows.push(current);
-    } else if (current && lastRowY !== null && Math.abs(line.y - lastRowY) <= 40) {
-      const nameItems = map.get("particulars") || [];
-      const isContinuation = nameItems.length
-        ? Math.abs(nameItems[0].x - currentNameX) <= 8
-        : line.items.length === 1
-          && currentNameX !== null
-          && Math.abs(line.items[0].x - currentNameX) <= 8
-          && !/^\d/.test(line.items[0].str);
-      if (isContinuation) {
-        const part = particulars || line.items.map((item) => item.str).join(" ");
-        const lastWord = current.name.split(/\s+/).filter(Boolean).pop();
-        if (part !== lastWord) current.name = appendWrapped(current.name, part);
-      } else {
-        break;
-      }
-    } else {
-      break;
+      continue;
     }
+
+    if (isSummaryLine(map)) {
+      flushCurrent();
+      continue;
+    }
+
+    const isMedicineRow = (sr !== null && (hasMedicineText || hasNumericData)) ||
+      (hasMedicineText && hasNumericData);
+
+    if (isMedicineRow) {
+      flushCurrent();
+      startRow(map, line, sr, particulars, batch, mrp, rate, qty, amount, dis);
+      continue;
+    }
+
+    // A medicine description may be on a separate baseline from its values.
+    // Keep it pending briefly so the next numeric line can complete the row.
+    if (!current && hasMedicineText && !hasNumericData) {
+      startRow(map, line, sr, particulars, "", null, null, null, null, null);
+      continue;
+    }
+
+    // A wrapped medicine name often appears on its own baseline with no
+    // numeric cells. Attach only text located in/near the particulars column.
+    if (closeToCurrent && particulars && hasMedicineText) {
+      const nameItems = map.get("particulars") || [];
+      const textX = nameItems[0]?.x ?? null;
+      const particularsColumn = columns.find((col) => col.key === "particulars");
+      const alignedToName = textX !== null && (
+        currentNameX === null ||
+        Math.abs(textX - currentNameX) <= 18 ||
+        (particularsColumn && textX >= particularsColumn.x0 - 8 && textX <= particularsColumn.x0 + 35)
+      );
+      if (alignedToName) {
+        current.name = appendWrapped(current.name, particulars.trim());
+        lastRowY = line.y;
+        continue;
+      }
+    }
+
+    // Ignore unrelated text without discarding a medicine row already found.
   }
-  return { rows: rows };
+
+  flushCurrent();
+
+  // Preserve visual order. When serial numbers exist, use them to restore
+  // the intended order while keeping non-numbered rows stable.
+  const indexedRows = rows.map((row, index) => ({ row, index }));
+  if (indexedRows.some(({ row }) => row.sr !== null)) {
+    indexedRows.sort((a, b) => {
+      if (a.row.sr === null) return 1;
+      if (b.row.sr === null) return -1;
+      return a.row.sr - b.row.sr || a.index - b.index;
+    });
+  }
+
+  return { rows: indexedRows.map(({ row }) => row), cols: columns, isNewPage: best.headerIndex >= 0 };
 }
 
 function findMetadata(lines) {
@@ -1419,13 +1544,62 @@ async function extractPdfData(pdfjsLib, data, onProgress) {
     }
 
     const rows = [];
-    for (const page of pages) rows.push(...parsePage(page.items).rows);
+    let prevColumns = null;
+    for (const page of pages) {
+      const result = parsePage(page.items, prevColumns);
+      // Merge rows from this page
+      if (result.rows && result.rows.length > 0) {
+        for (const row of result.rows) {
+          // Check for duplicate SR before adding
+          if (row.sr !== null) {
+            const existingIdx = rows.findIndex(r => r.sr === row.sr);
+            if (existingIdx !== -1) {
+              // Duplicate - update existing row with new data if available
+              for (const key of Object.keys(row)) {
+                if (row[key] !== undefined && row[key] !== null && rows[existingIdx][key] === undefined) {
+                  rows[existingIdx][key] = row[key];
+                }
+              }
+            } else {
+              rows.push(row);
+            }
+          } else {
+            // Row without SR - add if not duplicate by name+batch
+            const isDuplicate = rows.some(r => r.name === row.name && r.batch === row.batch);
+            if (!isDuplicate) rows.push(row);
+          }
+        }
+      }
+      prevColumns = result.cols || prevColumns;
+    }
     const summary = findSummary(allLines);
     if (rows.length === 0) {
       pdfError = new Error("No medicine rows were found in the invoice table. Please check that it is a text-based SPIRALS invoice and that its column headings are readable.");
       pdfError.code = "NO_ROWS";
       throw pdfError;
     }
+    // Detect gaps in a normal 1-based SPIRALS serial sequence. Do not
+    // silently produce a receipt when the extracted list visibly skips rows.
+    const serialNumbers = [...new Set(rows
+      .map((row) => row.sr)
+      .filter((value) => Number.isInteger(value) && value > 0))]
+      .sort((a, b) => a - b);
+    if (serialNumbers.length > 1 && serialNumbers[0] === 1) {
+      const missingSerials = [];
+      for (let expected = 1; expected <= serialNumbers[serialNumbers.length - 1]; expected++) {
+        if (!serialNumbers.includes(expected)) missingSerials.push(expected);
+      }
+      if (missingSerials.length) {
+        pdfError = new Error(
+          "Medicine extraction appears incomplete. Missing invoice row number(s): " +
+          missingSerials.join(", ") +
+          ". Please try the PDF again or verify the original invoice before generating the receipt."
+        );
+        pdfError.code = "INCOMPLETE_ROWS";
+        throw pdfError;
+      }
+    }
+
     // Validate extracted medicine rows
     for (const row of rows) {
       if (!row.name || row.name.trim() === "") {
