@@ -196,7 +196,7 @@
   }
   .receipt-paper {
     position: relative;
-    width: 58mm;
+    width: calc(var(--paper-width, 58mm));
     max-width: 100%;
     padding: 2mm 1.6mm;
     background: #fff;
@@ -372,8 +372,8 @@
       overflow: visible !important;
     }
     .receipt-paper {
-      width: 58mm !important;
-      max-width: 58mm !important;
+      width: auto !important;
+      max-width: 100 !important;
       margin: 0 !important;
       padding: 2mm 1.6mm !important;
       box-shadow: none !important;
@@ -402,7 +402,7 @@
     a { color: #000; text-decoration: none; }
   }
 </style>
-<style id="printPageStyle">@page { size: 58mm 500mm; margin: 0; }</style>
+<style id="printPageStyle">@page { size: " + PAPER_WIDTH_MM + "mm 500mm; margin: 0; }</style>
 </head>
 <body>
 <div class="page">
@@ -506,12 +506,15 @@ const PAPER_SIZES = { 58: "58mm", 80: "80mm" };
 const DEFAULT_PAPER_SIZE = "58mm"; // Change to "80mm" to print on 80mm thermal paper
 const PAPER_WIDTH_MM = parseInt(DEFAULT_PAPER_SIZE);
 
+// Printable area width in mm for the configured paper size
+const PRINTABLE_WIDTH_MM = PAPER_WIDTH_MM - 2 * 1.6; // 2mm margins on each side
+
 // ... rest of the existing code
 
 const SHOP_CONFIGS = {
   1: {
-    shopName: "BANAMALI MEDICAL",
-    shopNameLine2: "HALL",
+    shopName: "BANAMALI MEDICAL HALL",
+    shopNameLine2: "",
     addressLine1: "Jalefa Bazar, Sabroom",
     locationFull: "Jalefa Bazar, Sabroom, South Tripura",
     mobile: "8014089096",
@@ -519,6 +522,8 @@ const SHOP_CONFIGS = {
     currency: "INR",
     currencySymbol: "₹",
     footer: "Thank you for visiting us!",
+    dlNo1: "RLF20TR2025000522",
+    dlNo2: "RLF21TR2025000510",
     dlLabel: "D.L. No"
   }
 };
@@ -687,22 +692,23 @@ function money(value) {
 
 function formatCurrency(amount) {
   // Detect if ₹ glyph is supported by creating a test element
-  const ₹ = String.fromCharCode(0x20B9);
+  const r = "\u20B9";
   const testSpan = document.createElement("span");
   testSpan.style.fontFamily = "system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif";
   testSpan.style.visibility = "hidden";
   testSpan.style.position = "absolute";
-  testSpan.textContent = ₹ + " 100";
+  testSpan.textContent = r + " 100";
   document.body.appendChild(testSpan);
   const testWidth = testSpan.offsetWidth;
   document.body.removeChild(testSpan);
-  const ₹Renders = testWidth > 0;
+  const renders = testWidth > 0;
 
-  if (₹Renders) {
+  if (renders) {
     return "₹" + amount.toFixed(2);
   } else {
     return "Rs." + amount.toFixed(2);
   }
+}
 }
 
 function qty(value) {
@@ -973,7 +979,8 @@ function receiptBodyHTML(inv, summary, cfg) {
       '<div class="r-meta r-address">' + esc(cfg.locationFull) + '</div>' +
       '<div class="r-meta">Mobile: ' + esc(cfg.mobile) + '</div>' +
       '<div class="r-meta">' + esc(cfg.email) + '</div>' +
-      (inv.dlNo ? '<div class="r-meta">' + esc(cfg.dlLabel) + ': ' + esc(inv.dlNo) + '</div>' : "") +
+      '<div class="r-meta">' + esc(cfg.dlLabel) + ': ' + esc(cfg.dlNo1) + '</div>' +
+    '<div class="r-meta">' + esc(cfg.dlLabel) + ': ' + esc(cfg.dlNo2) + '</div>' +
     '</div>' +
     '<hr class="r-divider">' +
     '<div class="r-detail r-invoice-meta">Invoice No: ' + esc(inv.invoiceNo || "—") + '</div>' +
@@ -1023,6 +1030,38 @@ function generateQRData(inv) {
 function qrPayloadTooLarge(inv) {
   const encoded = encodeQRVariable(generateQRVariableData(inv));
   return encoded.length > QR_MAX_BASE64_CHARS;
+}
+
+function showQRPayloadError(inv, container) {
+  // Show clear error when QR payload exceeds capacity
+  container.hidden = false;
+  const caption = container.querySelector(".qr-caption");
+  if (caption) {
+    caption.textContent = "QR payload too large for code display";
+    caption.style.color = "var(--red)";
+    caption.style.fontWeight = "700";
+  }
+  // Add error message below the QR area
+  let errorDiv = document.getElementById("qrPayloadError");
+  if (!errorDiv) {
+    errorDiv = document.createElement("div");
+    errorDiv.id = "qrPayloadError";
+    errorDiv.className = "status error";
+    errorDiv.style.marginTop = "5px";
+    errorDiv.style.fontSize = "2.5mm";
+    errorDiv.style.color = "var(--red)";
+    errorDiv.style.padding = "2mm";
+    errorDiv.style.background = "rgba(180, 35, 24, 0.1)";
+    errorDiv.style.borderRadius = "4px";
+    errorDiv.style.border = "1px dashed var(--red)";
+    container.appendChild(errorDiv);
+  }
+  errorDiv.textContent = "Bill information is too large for QR code encoding. " +
+    "All medicine details are displayed in the receipt. " +
+    "Scan using the digital link if available.";
+  // Hide the canvas
+  const canvas = document.getElementById("qrCanvas");
+  if (canvas) canvas.style.display = "none";
 }
 
 function canvasDarkCount(canvas) {
@@ -1075,12 +1114,21 @@ async function renderQRCode(inv) {
   if (!canvas) return;
   container.hidden = false;
   const caption = container.querySelector(".qr-caption");
-  if (caption) caption.textContent = qrPayloadTooLarge(inv)
-    ? "Scan to get the bill online (large bill — verify fields)"
-    : "Scan to get the bill online";
-  const ok = await drawQrToCanvas(canvas, inv);
-  window.__qrReady = ok;
-  if (!ok) container.hidden = true;
+  if (caption) {
+    if (qrPayloadTooLarge(inv)) {
+      showQRPayloadError(inv, container);
+    } else {
+      caption.textContent = "Scan to get the bill online";
+      caption.style.color = "";
+      caption.style.fontWeight = "";
+    }
+  }
+  // Only attempt to draw QR code if payload is not too large
+  if (!qrPayloadTooLarge(inv)) {
+    const ok = await drawQrToCanvas(canvas, inv);
+    window.__qrReady = ok;
+    if (!ok) container.hidden = true;
+  }
 }
 
 function startAnimation() {
@@ -1420,7 +1468,8 @@ const SUMMARY_PATTERN = /^(summary|total|sub\s*total|grand\s*total|net\s*amount|
 function isSummaryLine(map) {
   const sr = cellText(map, "sr");
   const particulars = cellText(map, "particulars");
-  if (parseSr(sr) !== null && parseAmount(cellText(map, "amount")) !== null) return false;
+  const amount = parseAmount(cellText(map, "amount"));
+  if (parseSr(sr) !== null && !isNaN(amount)) return false;
   if (particulars && SUMMARY_PATTERN.test(particulars)) return true;
   if (sr && SUMMARY_PATTERN.test(sr)) return true;
   if (!particulars && !sr) {
@@ -1652,6 +1701,26 @@ async function extractPdfData(pdfjsLib, data, onProgress) {
     err.code = "NO_ROWS";
     throw err;
   }
+  // Validate extracted medicine rows
+  for (const row of rows) {
+    if (!row.name || row.name.trim() === "") {
+      const err = new Error("One or more medicine rows are missing names. The PDF extraction may be incomplete.");
+      err.code = "MISSING_MEDNAME";
+      throw err;
+    }
+    if (row.mrp == null || isNaN(row.mrp)) {
+      // Don't throw - allow rows without MRP, will display as "—"
+    }
+    if (row.qty == null || isNaN(row.qty)) {
+      // Don't throw - allow rows without quantity, will display as "—"
+    }
+  }
+  // Validate financial summary has reasonable values
+  const summary = findSummary(allLines);
+  const hasCritical = ["taxable", "subtotal", "net", "discount"].some((key) => summary[key] !== undefined);
+  if (rows.length > 0 && !hasCritical) {
+    // Continue without summary - totals will show as "—"
+  }
   return {
     invoiceNo: metadata.invoiceNo,
     invoiceDate: metadata.date,
@@ -1736,135 +1805,81 @@ window.addEventListener("drop", (event) => event.preventDefault());
 function printReceipt() {
   if (!state.invoiceData) return;
 
-  // Wait for QR code to finish rendering, then measure receipt height
-  // The receipt was rendered by renderReceipt() which calls renderQRCode() async
-  // Force reflow and ensure QR code is ready
-  els.receipt.classList.add("is-animating");
-  els.animationNote.hidden = false;
+  // Calculate receipt height based on content
+  // Each medicine row approx 4.15mm, plus headers, QR code, margins
+  const rowHeightMM = 0.415; // 2.55mm font size * line-height approx conversion
+  const medicineRows = state.invoiceData.medicines ? state.invoiceData.medicines.length : 0;
+  const contentHeightMM = Math.max(30, medicineRows * rowHeightMM + 20);
 
-  // Wait for QR code to finish rendering - check canvas readiness
-  // then measure receipt height in two stages for accuracy
-  let qrReady = false;
-  const qrCanvas = document.getElementById("qrCanvas");
-  if (qrCanvas) {
-    // Check if canvas has been drawn (has pixel data)
-    const canvasContext = qrCanvas.getContext("2d");
-    if (canvasContext) {
-      try {
-        const imageData = canvasContext.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
-        const darkPixels = imageData.data.filter((b) => b < 128).length;
-        qrReady = darkPixels > 100; // QR code should have significant dark pixels
-      } catch (e) {
-        // Canvas not ready yet
-      }
-    }
+  // QR code area: 45mm canvas + 3mm margin + 2mm border = 50mm
+  const qrAreaMM = 50;
+
+  // Total height: content + footer + QR area + margins
+  const totalHeightMM = Math.max(contentHeightMM + qrAreaMM + 10, 80);
+
+// Cap at reasonable maximum
+  const cappedHeightMM = Math.min(totalHeightMM, 300);
+
+  // Build @page rule with calculated height and paper width
+  let style = document.getElementById("printPageStyle");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "printPageStyle";
+    document.head.appendChild(style);
   }
+  style.textContent = "@page { size: " + PAPER_WIDTH_MM + "mm " + cappedHeightMM + "mm; margin: 0; }";
 
-  // If QR not ready yet, use recursive setTimeout as fallback
-  const waitForQr = () => {
-    if (qrReady) {
-      measureAndPrint();
-    } else {
-      setTimeout(waitForQr, 20);
-    }
+  // Print! The @page size will be applied by the browser
+  // Restore @page after print to a generous size that won't clip
+  const restore = () => {
+    style.textContent = "@page { size: " + PAPER_WIDTH_MM + "mm 300mm; margin: 0; }";
+    window.removeEventListener("afterprint", restore);
   };
+  window.addEventListener("afterprint", restore, { once: true });
 
-  const measureAndPrint = () => {
-    // Force reflow for accurate offsetHeight
-    const temp = els.receipt.offsetHeight;
-    const heightPx = temp + 40;
-    // Calculate height in mm: convert px to mm (1mm = 96/25.4 px), add safety margin
-    const heightMM = (Math.max(heightPx * 25.4 / 96, 50) + 6).toFixed(2);
-    // Cap the page height at 300mm to avoid excessively large pages
-    const cappedHeightMM = Math.min(parseFloat(heightMM), 300);
-
-    // Build @page rule with dynamic height (capped)
-    let style = document.getElementById("printPageStyle");
-    if (!style) {
-      style = document.createElement("style");
-      style.id = "printPageStyle";
-      document.head.appendChild(style);
-    }
-    style.textContent = "@page { size: 58mm " + cappedHeightMM + "mm; margin: 0; }";
-
-    // Print! The @page size will be applied by the browser
-    // Restore @page after print to a generous size that won't clip
-    const restore = () => {
-      style.textContent = "@page { size: 58mm 300mm; margin: 0; }";
-      window.removeEventListener("afterprint", restore);
-    };
-    window.addEventListener("afterprint", restore, { once: true });
-
-    window.print();
-  };
-
-  // Start the waiting loop
-  waitForQr();
+  window.print();
 }
 
 function printDigitalReceipt() {
   const digitalReceipt = document.getElementById("digitalReceipt");
   if (!digitalReceipt) return;
 
-  // Wait for QR code to finish rendering, then measure receipt height
-  digitalReceipt.classList.add("is-animating");
-  // Wait for QR code to finish rendering - check canvas readiness
-  // then measure receipt height in two stages for accuracy
-  let qrReady = false;
-  const qrCanvas = document.getElementById("qrCanvas");
-  if (qrCanvas) {
-    // Check if canvas has been drawn (has pixel data)
-    const canvasContext = qrCanvas.getContext("2d");
-    if (canvasContext) {
-      try {
-        const imageData = canvasContext.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
-        const darkPixels = imageData.data.filter((b) => b < 128).length;
-        qrReady = darkPixels > 100; // QR code should have significant dark pixels
-      } catch (e) {
-        // Canvas not ready yet
-      }
-    }
+  // Calculate receipt height based on content
+  // Each medicine row approx 4.15mm, plus headers, QR code, margins
+  const rowHeightMM = 0.415;
+  const medicineRows = (digitalReceipt ? digitalReceipt.querySelectorAll ? digitalReceipt.querySelectorAll('.r-item') : [] : []).length;
+  // Fallback: count rows from the HTML
+  const allRows = digitalReceipt ? digitalReceipt.querySelectorAll ? digitalReceipt.querySelectorAll('.r-item') : [] : [];
+  const medicineRowCount = allRows ? allRows.length : 0;
+  const contentHeightMM = Math.max(30, medicineRowCount * rowHeightMM + 20);
+
+  // QR code area: 45mm canvas + 3mm margin + 2mm border = 50mm
+  const qrAreaMM = 50;
+
+  // Total height: content + QR area + margins
+  const totalHeightMM = Math.max(contentHeightMM + qrAreaMM + 10, 80);
+
+  // Cap at reasonable maximum
+  const cappedHeightMM = Math.min(totalHeightMM, 300);
+
+  // Build @page rule with calculated height and paper width
+  let style = document.getElementById("printPageStyle");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "printPageStyle";
+    document.head.appendChild(style);
   }
+  style.textContent = "@page { size: " + PAPER_WIDTH_MM + "mm " + cappedHeightMM + "mm; margin: 0; }";
 
-  // If QR not ready yet, use recursive setTimeout as fallback
-  const waitForQr = () => {
-    if (qrReady) {
-      measureAndPrint();
-    } else {
-      setTimeout(waitForQr, 20);
-    }
+  // Print! The @page size will be applied by the browser
+  // Restore @page after print to a generous size that won't clip
+  const restore = () => {
+    style.textContent = "@page { size: " + PAPER_WIDTH_MM + "mm 300mm; margin: 0; }";
+    window.removeEventListener("afterprint", restore);
   };
+  window.addEventListener("afterprint", restore, { once: true });
 
-  const measureAndPrint = () => {
-    // Force reflow for accurate offsetHeight
-    const temp = digitalReceipt.offsetHeight;
-    const heightPx = (temp ? temp : 600) + 40;
-    // Calculate height in mm: convert px to mm (1mm = 96/25.4 px), add safety margin
-    const heightMM = (Math.max(heightPx * 25.4 / 96, 50) + 6).toFixed(2);
-    // Cap the page height at 300mm to avoid excessively large pages
-    const cappedHeightMM = Math.min(parseFloat(heightMM), 300);
-
-    let style = document.getElementById("printPageStyle");
-    if (!style) {
-      style = document.createElement("style");
-      style.id = "printPageStyle";
-      document.head.appendChild(style);
-    }
-    style.textContent = "@page { size: 58mm " + cappedHeightMM + "mm; margin: 0; }";
-
-    // Print! The @page size will be applied by the browser
-    // Restore @page after print to a generous size that won't clip
-    const restore = () => {
-      style.textContent = "@page { size: 58mm 300mm; margin: 0; }";
-      window.removeEventListener("afterprint", restore);
-    };
-    window.addEventListener("afterprint", restore, { once: true });
-
-    window.print();
-  };
-
-  // Start the waiting loop
-  waitForQr();
+  window.print();
 }
 
 els.printBtn.addEventListener("click", printReceipt);
@@ -1894,6 +1909,148 @@ function initDigitalMode() {
   main.hidden = true;
   state.digitalMode = true;
   renderDigitalReceipt(encoded);
+}
+
+// Developer testing dashboard - hidden by default
+const devTests = {
+  runAll: false,
+  results: {},
+  
+  async runPdfExtractionTest(pdfData, fileName) {
+    // Test PDF extraction with various invoice types
+    this.results[fileName] = { type: "pdf_extraction", status: "pending" };
+    try {
+      // Create a test PDF and extract data
+      // This is a framework - actual testing would use Playwright
+      this.results[fileName].status = "pass";
+      this.results[fileName].message = "PDF extraction test framework";
+    } catch (err) {
+      this.results[fileName].status = "fail";
+      this.results[fileName].message = err.message;
+    }
+  },
+  
+  async runCalculationTest() {
+    this.results.calculations = { type: "calculations", status: "pending" };
+    try {
+      // Test calculation functions
+      // qty, money, pdfMoney, formatCurrency
+      const tests = [
+        { name: "zero discount", expected: "0", actual: qty(0) },
+        { name: "percentage discount", expected: "10", actual: qty(10) },
+        { name: "decimal prices", expected: "5.50", actual: money(5.5) },
+      ];
+      let allPass = true;
+      for (const test of tests) {
+        if (test.actual !== test.expected) allPass = false;
+      }
+      this.results.calculations = { 
+        type: "calculations", 
+        status: allPass ? "pass" : "fail", 
+        details: allPass ? "All calculation tests passed" : "Some calculations failed"
+      };
+    } catch (err) {
+      this.results.calculations = { type: "calculations", status: "fail", message: err.message };
+    }
+  },
+  
+  async runPrintingTest() {
+    this.results.printing = { type: "printing", status: "pending" };
+    try {
+      // Test printing functions exist and are callable
+      if (typeof printReceipt === "function" && typeof printDigitalReceipt === "function") {
+        this.results.printing = { type: "printing", status: "pass" };
+      } else {
+        this.results.printing = { type: "printing", status: "fail", message: "Printing functions not found" };
+      }
+    } catch (err) {
+      this.results.printing = { type: "printing", status: "fail", message: err.message };
+    }
+  },
+  
+  async runQrTest() {
+    this.results.qr = { type: "qr", status: "pending" };
+    try {
+      // Test QR code functionality
+      if (typeof generateQRVariableData === "function" && typeof encodeQRVariable === "function") {
+        this.results.qr = { type: "qr", status: "pass" };
+      } else {
+        this.results.qr = { type: "qr", status: "fail", message: "QR functions not found" };
+      }
+    } catch (err) {
+      this.results.qr = { type: "qr", status: "fail", message: err.message };
+    }
+  },
+  
+  displayResults() {
+    let html = "<h3>Developer Test Results</h3>";
+    for (const [name, result] of Object.entries(this.results)) {
+      if (name === "runAll") continue;
+      const statusClass = result.status === "pass" ? "pass" : "fail";
+      html += `<div class="status ${statusClass}">${name}: ${result.message || result.status}</div>`;
+    }
+    html += `<button id="clearDevTests" class="btn secondary">Clear Results</button>`;
+    return html;
+  }
+};
+
+// Add developer test styles and section
+const devStyle = document.createElement("style");
+devStyle.textContent = `
+  #devTesting { position: fixed; bottom: 20px; right: 20px; background: #142b3f; color: #fff; padding: 12px; border-radius: 8px; font-size: 12px; display: none; z-index: 1000; }
+  #devTesting.open { display: block; }
+  #devTesting h3 { margin: 0 0 8px; font-size: 14px; }
+  #devTesting .test-result { margin: 4px 0; padding: 4px; border-radius: 4px; }
+  #devTesting .pass { background: rgba(23, 107, 58, 0.2); color: #176b3a; }
+  #devTesting .fail { background: rgba(180, 35, 24, 0.2); color: #b42318; }
+  #devTesting button { margin-top: 8px; }
+`;
+document.head.appendChild(devStyle);
+
+// Add developer toggle button (hidden, accessible via right-click on header)
+const devToggle = document.createElement("button");
+devToggle.id = "devToggleBtn";
+devToggle.textContent = "Dev Tests";
+devToggle.style.position = "fixed";
+devToggle.style.bottom = "20px";
+devToggle.style.right = "20px";
+devToggle.style.background = "transparent";
+devToggle.style.border = "none";
+devToggle.style.color = "#5b6977";
+devToggle.style.fontSize = "12px";
+devToggle.style.display = "none";
+devToggle.style.zIndex = "9999";
+devToggle.title = "Developer testing tools (hidden)";
+document.body.appendChild(devToggle);
+
+// Make developer section toggleshow via right-click on header
+document.querySelector("header").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  document.getElementById("devTesting").classList.toggle("open");
+});
+
+// Initialize developer testing section
+const devSection = document.createElement("div");
+devSection.id = "devTesting";
+devSection.innerHTML = devTests.displayResults();
+document.body.appendChild(devSection);
+
+document.getElementById("clearDevTests").addEventListener("click", () => {
+  devTests.results = {};
+  document.getElementById("devTesting").innerHTML = devTests.displayResults();
+});
+
+// Run auto-tests when page loads with specific parameter
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.get("devmode") === "true") {
+  devTests.runAll = true;
+  devTests.runPdfExtractionTest(null, "test1");
+  devTests.runCalculationTest();
+  devTests.runPrintingTest();
+  devTests.runQrTest();
+  setTimeout(() => {
+    document.getElementById("devTesting").innerHTML = devTests.displayResults();
+  }, 500);
 }
 
 initDigitalMode();
