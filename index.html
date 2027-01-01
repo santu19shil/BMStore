@@ -347,8 +347,8 @@
     .receipt-scroll { padding: 0 !important; background: none !important; }
   }
   @media print {
-    html, body { background: #fff !important; }
-    body { margin: 0 !important; }
+    html, body { background: #fff !important; color: #000 !important; }
+    body { margin: 0 !important; padding: 0 !important; }
     .screen-only { display: none !important; }
     .page { display: block !important; min-height: 0 !important; }
     main {
@@ -378,20 +378,31 @@
       padding: 2mm 1.6mm !important;
       box-shadow: none !important;
       animation: none !important;
+      background: #fff !important;
+      color: #000 !important;
+      font-family: "Courier New", "Lucida Console", monospace !important;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+      transform: none !important;
+      opacity: 1 !important;
+      filter: none !important;
     }
     .receipt-paper.is-animating,
     .receipt-paper.is-animating::after {
       animation: none !important;
     }
     .receipt-paper.is-animating::after { display: none !important; }
-    .r-item, .r-summary-row { break-inside: avoid; }
+    .r-item, .r-summary-row { break-inside: avoid; page-break-inside: avoid; }
     .r-name, .r-batch, .r-detail { overflow-wrap: anywhere; }
-    a { color: #111; text-decoration: none; }
-    .screen-only { display: none !important; }
-    .receipt-qr canvas { width: 45mm !important; height: 45mm !important; }
+    .r-name, .r-detail, .r-meta, .r-summary-row, .r-store { color: #000 !important; font-weight: 400; }
+    .r-name { font-weight: 700; }
+    .r-summary-row.is-strong { font-weight: 700; }
+    .r-divider { border-color: #000 !important; }
+    .receipt-qr canvas { width: 45mm !important; height: 45mm !important; image-rendering: pixelated; }
+    a { color: #000; text-decoration: none; }
   }
 </style>
-<style id="printPageStyle">@page { size: 58mm 200mm; margin: 0; }</style>
+<style id="printPageStyle">@page { size: 58mm 500mm; margin: 0; }</style>
 </head>
 <body>
 <div class="page">
@@ -489,6 +500,13 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const ANIMATION_MS = 900;
 const QR_SIZE_MM = 45;
 const QR_MAX_BASE64_CHARS = 2200;
+
+// Paper size configuration - select printer paper width
+const PAPER_SIZES = { 58: "58mm", 80: "80mm" };
+const DEFAULT_PAPER_SIZE = "58mm"; // Change to "80mm" to print on 80mm thermal paper
+const PAPER_WIDTH_MM = parseInt(DEFAULT_PAPER_SIZE);
+
+// ... rest of the existing code
 
 const SHOP_CONFIGS = {
   1: {
@@ -663,7 +681,28 @@ function generateQRVariableData(inv) {
 function money(value) {
   if (value == null || value === "") return "—";
   const n = Number(value);
-  return Number.isFinite(n) ? "₹" + n.toFixed(2) : "—";
+  if (!Number.isFinite(n)) return "—";
+  return formatCurrency(n);
+}
+
+function formatCurrency(amount) {
+  // Detect if ₹ glyph is supported by creating a test element
+  const ₹ = "\u20B9";
+  const testSpan = document.createElement("span");
+  testSpan.style.fontFamily = "system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif";
+  testSpan.style.visibility = "hidden";
+  testSpan.style.position = "absolute";
+  testSpan.textContent = ₹ + " 100";
+  document.body.appendChild(testSpan);
+  const testWidth = testSpan.offsetWidth;
+  document.body.removeChild(testSpan);
+  const ₹Renders = testWidth > 0;
+
+  if (₹Renders) {
+    return "₹" + amount.toFixed(2);
+  } else {
+    return "Rs." + amount.toFixed(2);
+  }
 }
 
 function qty(value) {
@@ -676,7 +715,8 @@ function qty(value) {
 function pdfMoney(value) {
   if (value == null || value === "") return "-";
   const n = Number(value);
-  return Number.isFinite(n) ? "Rs." + n.toFixed(2) : "-";
+  if (!Number.isFinite(n)) return "-";
+  return "Rs." + n.toFixed(2);
 }
 
 function pdfDash(value) {
@@ -1695,40 +1735,136 @@ window.addEventListener("drop", (event) => event.preventDefault());
 
 function printReceipt() {
   if (!state.invoiceData) return;
-  const heightPx = els.receipt.offsetHeight + 20;
-  const heightMM = (heightPx * 25.4 / 96).toFixed(2);
-  let style = document.getElementById("printPageStyle");
-  if (!style) {
-    style = document.createElement("style");
-    style.id = "printPageStyle";
-    document.head.appendChild(style);
+
+  // Wait for QR code to finish rendering, then measure receipt height
+  // The receipt was rendered by renderReceipt() which calls renderQRCode() async
+  // Force reflow and ensure QR code is ready
+  els.receipt.classList.add("is-animating");
+  els.animationNote.hidden = false;
+
+  // Wait for QR code to finish rendering - check canvas readiness
+  // then measure receipt height in two stages for accuracy
+  let qrReady = false;
+  const qrCanvas = document.getElementById("qrCanvas");
+  if (qrCanvas) {
+    // Check if canvas has been drawn (has pixel data)
+    const canvasContext = qrCanvas.getContext("2d");
+    if (canvasContext) {
+      try {
+        const imageData = canvasContext.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
+        const darkPixels = imageData.data.filter((b) => b < 128).length;
+        qrReady = darkPixels > 100; // QR code should have significant dark pixels
+      } catch (e) {
+        // Canvas not ready yet
+      }
+    }
   }
-  style.textContent = "@page { size: 58mm " + heightMM + "mm; margin: 0; }";
-  const restore = () => {
-    style.textContent = "@page { size: 58mm 200mm; margin: 0; }";
-    window.removeEventListener("afterprint", restore);
+
+  // If QR not ready yet, use recursive setTimeout as fallback
+  const waitForQr = () => {
+    if (qrReady) {
+      measureAndPrint();
+    } else {
+      setTimeout(waitForQr, 20);
+    }
   };
-  window.addEventListener("afterprint", restore, { once: true });
-  window.print();
+
+  const measureAndPrint = () => {
+    // Force reflow for accurate offsetHeight
+    const temp = els.receipt.offsetHeight;
+    const heightPx = temp + 40;
+    // Calculate height in mm: convert px to mm (1mm = 96/25.4 px), add safety margin
+    const heightMM = (Math.max(heightPx * 25.4 / 96, 50) + 6).toFixed(2);
+    // Cap the page height at 300mm to avoid excessively large pages
+    const cappedHeightMM = Math.min(parseFloat(heightMM), 300);
+
+    // Build @page rule with dynamic height (capped)
+    let style = document.getElementById("printPageStyle");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "printPageStyle";
+      document.head.appendChild(style);
+    }
+    style.textContent = "@page { size: 58mm " + cappedHeightMM + "mm; margin: 0; }";
+
+    // Print! The @page size will be applied by the browser
+    // Restore @page after print to a generous size that won't clip
+    const restore = () => {
+      style.textContent = "@page { size: 58mm 300mm; margin: 0; }";
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore, { once: true });
+
+    window.print();
+  };
+
+  // Start the waiting loop
+  waitForQr();
 }
 
 function printDigitalReceipt() {
   const digitalReceipt = document.getElementById("digitalReceipt");
-  const heightPx = (digitalReceipt && digitalReceipt.offsetHeight ? digitalReceipt.offsetHeight : 600) + 20;
-  const heightMM = (heightPx * 25.4 / 96).toFixed(2);
-  let style = document.getElementById("printPageStyle");
-  if (!style) {
-    style = document.createElement("style");
-    style.id = "printPageStyle";
-    document.head.appendChild(style);
+  if (!digitalReceipt) return;
+
+  // Wait for QR code to finish rendering, then measure receipt height
+  digitalReceipt.classList.add("is-animating");
+  // Wait for QR code to finish rendering - check canvas readiness
+  // then measure receipt height in two stages for accuracy
+  let qrReady = false;
+  const qrCanvas = document.getElementById("qrCanvas");
+  if (qrCanvas) {
+    // Check if canvas has been drawn (has pixel data)
+    const canvasContext = qrCanvas.getContext("2d");
+    if (canvasContext) {
+      try {
+        const imageData = canvasContext.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
+        const darkPixels = imageData.data.filter((b) => b < 128).length;
+        qrReady = darkPixels > 100; // QR code should have significant dark pixels
+      } catch (e) {
+        // Canvas not ready yet
+      }
+    }
   }
-  style.textContent = "@page { size: 58mm " + heightMM + "mm; margin: 0; }";
-  const restore = () => {
-    style.textContent = "@page { size: 58mm 200mm; margin: 0; }";
-    window.removeEventListener("afterprint", restore);
+
+  // If QR not ready yet, use recursive setTimeout as fallback
+  const waitForQr = () => {
+    if (qrReady) {
+      measureAndPrint();
+    } else {
+      setTimeout(waitForQr, 20);
+    }
   };
-  window.addEventListener("afterprint", restore, { once: true });
-  window.print();
+
+  const measureAndPrint = () => {
+    // Force reflow for accurate offsetHeight
+    const temp = digitalReceipt.offsetHeight;
+    const heightPx = (temp ? temp : 600) + 40;
+    // Calculate height in mm: convert px to mm (1mm = 96/25.4 px), add safety margin
+    const heightMM = (Math.max(heightPx * 25.4 / 96, 50) + 6).toFixed(2);
+    // Cap the page height at 300mm to avoid excessively large pages
+    const cappedHeightMM = Math.min(parseFloat(heightMM), 300);
+
+    let style = document.getElementById("printPageStyle");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "printPageStyle";
+      document.head.appendChild(style);
+    }
+    style.textContent = "@page { size: 58mm " + cappedHeightMM + "mm; margin: 0; }";
+
+    // Print! The @page size will be applied by the browser
+    // Restore @page after print to a generous size that won't clip
+    const restore = () => {
+      style.textContent = "@page { size: 58mm 300mm; margin: 0; }";
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore, { once: true });
+
+    window.print();
+  };
+
+  // Start the waiting loop
+  waitForQr();
 }
 
 els.printBtn.addEventListener("click", printReceipt);
