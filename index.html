@@ -960,7 +960,7 @@ function receiptBodyHTML(inv, summary, cfg) {
 }
 
 function qrSectionHTML(canvasId, containerId) {
-  return '<div class="receipt-qr" id="' + containerId + '"><canvas id="' + canvasId + '"></canvas><div class="qr-caption">SCAN FOR RECEIPT DETAILS</div></div>';
+  return '<div class="receipt-qr" id="' + containerId + '"><canvas id="' + canvasId + '"></canvas><div class="qr-caption">Scan to get the bill online</div></div>';
 }
 
 function renderReceipt(inv) {
@@ -1036,8 +1036,8 @@ async function renderQRCode(inv) {
   container.hidden = false;
   const caption = container.querySelector(".qr-caption");
   if (caption) caption.textContent = qrPayloadTooLarge(inv)
-    ? "SCAN FOR RECEIPT DETAILS (large bill — verify fields)"
-    : "SCAN FOR RECEIPT DETAILS";
+    ? "Scan to get the bill online (large bill — verify fields)"
+    : "Scan to get the bill online";
   const ok = await drawQrToCanvas(canvas, inv);
   window.__qrReady = ok;
   if (!ok) container.hidden = true;
