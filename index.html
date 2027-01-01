@@ -687,7 +687,7 @@ function money(value) {
 
 function formatCurrency(amount) {
   // Detect if ₹ glyph is supported by creating a test element
-  const ₹ = "\u20B9";
+  const ₹ = String.fromCharCode(0x20B9);
   const testSpan = document.createElement("span");
   testSpan.style.fontFamily = "system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif";
   testSpan.style.visibility = "hidden";
