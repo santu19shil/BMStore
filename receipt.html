@@ -50,7 +50,17 @@ body{margin:0;padding:24px 14px;background:var(--bg);color:var(--ink);font:14px/
 </main>
 <script>
 "use strict";
-const SHOP={name:"BANAMALI MEDICAL HALL",address:"Jalefa Bazar, Sabroom, South Tripura",phone:"8014089096",email:"tarapadachakraborty1968@gmail.com",logo:""};
+const SHOP={
+  name:"BANAMALI MEDICAL HALL",
+  address:"Jalefa Bazar, Sabroom, South Tripura",
+  dlNumbers:[
+    "RLF20TR2025000522",
+    "RLF21TR2025000510"
+  ],
+  phone:"8014089096",
+  email:"tarapadachakraborty1968@gmail.com",
+  logo:""
+};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>n===null||n===undefined||n===""||!Number.isFinite(Number(n))?"—":"₹"+Number(n).toFixed(2);
 function decode(s){
@@ -75,6 +85,7 @@ function render(){
         ${logo}
         <h1>${esc(SHOP.name)}</h1>
         <p class="address">${esc(SHOP.address)}</p>
+        <p>DL No.: ${SHOP.dlNumbers.map(esc).join(" / ")}</p>
         <p>Mobile: ${esc(SHOP.phone)}</p>
         <p>${esc(SHOP.email)}</p>
         <div class="eyebrow">DIGITAL CASH MEMO</div>
