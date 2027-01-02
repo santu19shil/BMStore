@@ -101,7 +101,6 @@
       </details>
     </section>
   </div>
-  <!-- ==================== BLOCK 2: PDF EXTRACTION & PARSER ==================== -->
   <script>
     var HOST = ["https://", "cdnjs.", "cloudflare.", "com/ajax/libs"].join("");
     var PDFJS_URL = HOST + "/pdf.js/3.11.174/pdf.min.js";
@@ -145,47 +144,10 @@
       if (e.target.files.item(0)) processPDF(e.target.files.item(0));
     });
 
-    async function extractVisualRows(file) {
+    async function extractSpiralsData(file) {
       var buffer = await file.arrayBuffer();
       var pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-      var rows = new Array();
 
-      for (var p = 1; p <= pdf.numPages; p++) {
-        var page = await pdf.getPage(p);
-        var content = await page.getTextContent();
-
-        var items = content.items
-          .filter(function(i) { return i.str.trim() !== ""; })
-          .map(function(i) {
-            return {
-              text: i.str.trim(),
-              x: Math.round(i.transform.at(4)),
-              y: Math.round(i.transform.at(5))
-            };
-          });
-
-        // Tight Y tolerance (<= 2) keeps 16-30 tightly packed rows from merging
-        var buckets = new Array();
-        for (var k = 0; k < items.length; k++) {
-          var item = items.at(k);
-          var row = buckets.find(function(b) { return Math.abs(b.y - item.y) <= 2; });
-          if (!row) {
-            row = { y: item.y, items: new Array() };
-            buckets.push(row);
-          }
-          row.items.push(item);
-        }
-
-        buckets.sort(function(a, b) { return b.y - a.y; });
-        for (var m = 0; m < buckets.length; m++) {
-          buckets.at(m).items.sort(function(a, c) { return a.x - c.x; });
-          rows.push(buckets.at(m).items.map(function(i) { return i.text; }));
-        }
-      }
-      return rows;
-    }
-
-    function parseSpiralsBill(rows) {
       var bill = {
         invoiceNo: "",
         date: "",
@@ -195,71 +157,213 @@
         total: "0.00"
       };
 
-      var insideTable = false;
+      var debugLog = new Array();
 
-      for (var r = 0; r < rows.length; r++) {
-        var row = rows.at(r);
-        var lineStr = row.join(" ");
+      for (var p = 1; p <= pdf.numPages; p++) {
+        var page = await pdf.getPage(p);
+        var content = await page.getTextContent();
 
-        var invMatch = lineStr.match(/Invoice\s*No\.?\s*[:\-]?\s*(.+)$/i);
-        if (invMatch && !bill.invoiceNo) bill.invoiceNo = invMatch.at(1).replace(/^[:\s]+/, "").trim();
+        var rawItems = content.items
+          .filter(function(i) { return i.str.trim() !== ""; })
+          .map(function(i) {
+            return {
+              text: i.str.trim(),
+              x: Math.round(i.transform.at(4)),
+              y: Math.round(i.transform.at(5))
+            };
+          });
 
-        var dateMatch = lineStr.match(/Date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
-        if (dateMatch && !bill.date) bill.date = dateMatch.at(1);
-
-        var timeMatch = lineStr.match(/Time\s*[:\-]?\s*([0-9:\-\s]+(?:AM|PM))/i);
-        if (timeMatch && !bill.time) bill.time = timeMatch.at(1).trim();
-
-        var patMatch = lineStr.match(/Patient\s*Name\s*[:\-]\s*([A-Za-z0-9\s\.]+)/i);
-        if (patMatch && !insideTable) bill.patientName = patMatch.at(1).trim();
-
-        if (/PARTICULARS/i.test(lineStr) && /AMOUNT/i.test(lineStr)) {
-          insideTable = true;
-          continue;
+        // 1. Deduplicate identical overlapping text layers
+        var items = new Array();
+        for (var d = 0; d < rawItems.length; d++) {
+          var cand = rawItems.at(d);
+          var isDup = items.some(function(ex) {
+            return ex.text === cand.text && Math.abs(ex.x - cand.x) <= 3 && Math.abs(ex.y - cand.y) <= 3;
+          });
+          if (!isDup) items.push(cand);
         }
 
-        if (insideTable && /(?:Total\s*Qty|Bank\s*Details|Sub\s*Total)/i.test(lineStr)) {
-          insideTable = false;
-        }
+        // 2. Locate exact header columns
+        var srHeader = items.find(function(i) { return /^SR\.?$/i.test(i.text); });
+        var hsnHeader = items.find(function(i) { return /^HSN$/i.test(i.text); });
+        var partHeader = items.find(function(i) { return /^PARTICULARS$/i.test(i.text); });
+        var packHeader = items.find(function(i) { return /^PACK$/i.test(i.text); });
+        var batchHeader = items.find(function(i) { return /^BATCH/i.test(i.text); });
+        var expHeader = items.find(function(i) { return /^EXP/i.test(i.text); });
+        var mrpHeader = items.find(function(i) { return /^MRP$/i.test(i.text); });
+        var qtyHeader = items.find(function(i) { return /^QTY$/i.test(i.text); });
+        var rateHeader = items.find(function(i) { return /^RATE$/i.test(i.text); });
+        var disHeader = items.find(function(i) { return /^DIS/i.test(i.text); });
+        var amtHeader = items.find(function(i) { return /^AMOUNT$/i.test(i.text); });
 
-        if (/Net\s*Amount\s*[:\-]/i.test(lineStr)) {
-          var netMatch = lineStr.match(/Net\s*Amount\s*[:\-]?\s*([\d,]+\.\d{2})/i);
-          if (netMatch) bill.total = netMatch.at(1);
-        }
+        var tableTopY = partHeader ? partHeader.y - 4 : 680;
 
-        if (insideTable && row.length >= 5) {
-          var amount = row.at(-1);
-          var rate = row.at(-3);
-          var qty = row.at(-4);
-
-          if (/^\d+(\.\d+)?$/.test(amount.replace(/,/g, "")) && /^\d+$/.test(qty)) {
-            var startIdx = /^\d+\.?$/.test(row.at(0)) ? 1 : 0;
-            var cursor = row.length - 5;
-
-            if (cursor > startIdx && /^\d{2}[\/\-]\d{2,4}$/.test(row.at(cursor))) {
-              cursor -= 1;
+        // 3. Extract Top-Right Box (Invoice No, Date, Time, Patient Name) from x > 360 & y > tableTopY
+        if (p === 1) {
+          var topRightItems = items.filter(function(i) { return i.x > 360 && i.y > tableTopY; });
+          var trLines = new Array();
+          for (var t = 0; t < topRightItems.length; t++) {
+            var it = topRightItems.at(t);
+            var lObj = trLines.find(function(l) { return Math.abs(l.y - it.y) <= 4; });
+            if (!lObj) {
+              lObj = { y: it.y, cells: new Array() };
+              trLines.push(lObj);
             }
+            lObj.cells.push(it);
+          }
+          trLines.sort(function(a, b) { return b.y - a.y; });
 
-            var batch = cursor >= startIdx ? row.at(cursor) : "";
-            cursor -= 1;
+          for (var u = 0; u < trLines.length; u++) {
+            trLines.at(u).cells.sort(function(a, b) { return a.x - b.x; });
+            var sLine = trLines.at(u).cells.map(function(c) { return c.text; }).join(" ");
 
-            var name = cursor > startIdx ? row.slice(startIdx, cursor).join(" ") : row.slice(startIdx, row.length - 4).join(" ");
-            if (name) {
-              bill.items.push({ name: name, batch: batch, qty: qty, rate: rate, amount: amount });
+            if (/Invoice\s*No/i.test(sLine)) {
+              var mInv = sLine.match(/Invoice\s*No\.?\s*[:\-]?\s*(.+)$/i);
+              if (mInv) bill.invoiceNo = mInv.at(1).replace(/^[:\s]+/, "").trim();
+            } else if (/Date/i.test(sLine)) {
+              var mDate = sLine.match(/Date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
+              if (mDate) bill.date = mDate.at(1);
+            } else if (/Time/i.test(sLine)) {
+              var mTime = sLine.match(/Time\s*[:\-]?\s*(.+)$/i);
+              if (mTime) bill.time = mTime.at(1).replace(/^[:\s]+/, "").trim();
+            } else if (/Patient\s*Name/i.test(sLine)) {
+              var mPat = sLine.match(/Patient\s*Name\s*[:\-]?\s*(.+)$/i);
+              if (mPat) bill.patientName = mPat.at(1).replace(/^[:\s]+/, "").trim();
             }
           }
         }
+        // 4. Find Footer Top Y ("Total Qty", "Sub Total", or "Bank Details")
+        var footerItems = items.filter(function(i) {
+          return i.y < tableTopY && (/Total\s*Qty/i.test(i.text) || /Sub\s*Total/i.test(i.text) || /Bank\s*Details/i.test(i.text) || /^Total$/i.test(i.text));
+        });
+        footerItems.sort(function(a, b) { return b.y - a.y; });
+        var tableBottomY = footerItems.length > 0 ? footerItems.at(0).y + 6 : 120;
+
+        // 5. Extract Exact "Net Amount" from the bottom-right summary box
+        var netLabel = items.find(function(i) { return i.y <= tableBottomY && /Net\s*Amount/i.test(i.text); });
+        if (!netLabel) {
+          var netTok = items.find(function(i) { return i.y <= tableBottomY && /^Net$/i.test(i.text); });
+          if (netTok) netLabel = netTok;
+        }
+        if (netLabel) {
+          var netCells = items.filter(function(i) {
+            return Math.abs(i.y - netLabel.y) <= 5 && i.x > netLabel.x;
+          });
+          netCells.sort(function(a, b) { return a.x - b.x; });
+          for (var n = netCells.length - 1; n >= 0; n--) {
+            var numStr = netCells.at(n).text.replace(/,/g, "");
+            if (/^\d+\.\d{2}$/.test(numStr)) {
+              bill.total = netCells.at(n).text;
+              break;
+            }
+          }
+        }
+
+        // 6. Lock onto SR 1's exact X coordinate and collect all sequential SR numbers (1, 2, 3... N)
+        var srApproxX = srHeader ? srHeader.x : 35;
+        var firstSr = items.find(function(i) {
+          return Math.abs(i.x - srApproxX) <= 25 && i.y < tableTopY && i.y > tableBottomY && i.text === "1";
+        });
+        var exactSrX = firstSr ? firstSr.x : srApproxX;
+
+        var srNodes = items.filter(function(i) {
+          return Math.abs(i.x - exactSrX) <= 12 && i.y < tableTopY && i.y > tableBottomY && /^\d+$/.test(i.text);
+        });
+        srNodes.sort(function(a, b) { return b.y - a.y; });
+
+        var cleanSr = new Array();
+        for (var q = 0; q < srNodes.length; q++) {
+          if (cleanSr.length === 0 || Math.abs(cleanSr.at(-1).y - srNodes.at(q).y) > 5) {
+            cleanSr.push(srNodes.at(q));
+          }
+        }
+
+        // 7. Column X Boundaries & Centers
+        var partMinX = hsnHeader ? hsnHeader.x + 15 : exactSrX + 25;
+        var partMaxX = packHeader ? packHeader.x - 10 : 195;
+
+        var colCenters = [
+          { key: "pack", x: packHeader ? packHeader.x : 215 },
+          { key: "batch", x: batchHeader ? batchHeader.x : 265 },
+          { key: "exp", x: expHeader ? expHeader.x : 320 },
+          { key: "mrp", x: mrpHeader ? mrpHeader.x : 365 },
+          { key: "qty", x: qtyHeader ? qtyHeader.x : 405 },
+          { key: "rate", x: rateHeader ? rateHeader.x : 445 },
+          { key: "dis", x: disHeader ? disHeader.x : 485 },
+          { key: "amt", x: amtHeader ? amtHeader.x : 530 }
+        ];
+
+        // 8. Extract PARTICULARS, BATCH, QTY, RATE, and AMOUNT for each SR row band
+        for (var s = 0; s < cleanSr.length; s++) {
+          var curr = cleanSr.at(s);
+          var prev = s > 0 ? cleanSr.at(s - 1) : null;
+          var next = s < cleanSr.length - 1 ? cleanSr.at(s + 1) : null;
+
+          var bandTop = prev ? (prev.y + curr.y) / 2 : tableTopY;
+          var avgStep = cleanSr.length > 1 ? Math.abs(cleanSr.at(0).y - cleanSr.at(-1).y) / (cleanSr.length - 1) : 18;
+          var bandBottom = next ? (curr.y + next.y) / 2 : Math.max(tableBottomY, curr.y - (avgStep * 0.65));
+
+          var rowCells = items.filter(function(i) {
+            return i.y <= bandTop && i.y > bandBottom && i.x > exactSrX + 12;
+          });
+          rowCells.sort(function(a, b) { return a.x - b.x; });
+
+          var partWords = new Array();
+          var rowData = { batch: "", qty: "", rate: "", amount: "" };
+
+          for (var c = 0; c < rowCells.length; c++) {
+            var cell = rowCells.at(c);
+
+            if (cell.x >= partMinX && cell.x < partMaxX) {
+              partWords.push(cell.text);
+              continue;
+            }
+
+            if (cell.x >= partMaxX) {
+              var bestCol = colCenters.at(0);
+              var bestDist = Math.abs(cell.x - bestCol.x);
+              for (var colIdx = 1; colIdx < colCenters.length; colIdx++) {
+                var dist = Math.abs(cell.x - colCenters.at(colIdx).x);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  bestCol = colCenters.at(colIdx);
+                }
+              }
+
+              if (bestCol.key === "batch") rowData.batch = cell.text;
+              if (bestCol.key === "qty") rowData.qty = cell.text;
+              if (bestCol.key === "rate") rowData.rate = cell.text;
+              if (bestCol.key === "amt") rowData.amount = cell.text;
+            }
+          }
+
+          var particulars = partWords.join(" ").trim();
+          debugLog.push(
+            "SR " + curr.text + " | " + particulars +
+            " | B:" + rowData.batch +
+            " | Q:" + rowData.qty +
+            " | R:" + rowData.rate +
+            " | A:" + rowData.amount
+          );
+
+          if (particulars && rowData.amount) {
+            bill.items.push({
+              name: particulars,
+              batch: rowData.batch,
+              qty: rowData.qty || "1",
+              rate: rowData.rate || rowData.amount,
+              amount: rowData.amount
+            });
+          }
+        }
       }
+
+      document.getElementById("rawDebug").textContent = debugLog.join("\n");
       return bill;
     }
 
     async function processPDF(file) {
-      var rows = await extractVisualRows(file);
-      document.getElementById("rawDebug").textContent = rows.map(function(r, idx) {
-        return idx + ": " + JSON.stringify(r);
-      }).join("\n");
-
-      var bill = parseSpiralsBill(rows);
+      var bill = await extractSpiralsData(file);
 
       document.getElementById("invoiceNo").value = bill.invoiceNo;
       document.getElementById("billDate").value = bill.date;
@@ -284,8 +388,6 @@
       document.getElementById("previewSection").classList.remove("hidden");
       printBtn.disabled = false;
     }
-  <!-- ==================== END OF BLOCK 2 ==================== -->
-  <!-- ==================== BLOCK 3: THERMAL RECEIPT GENERATOR ==================== -->
     printBtn.addEventListener("click", function() {
       var jsPDF = window.jspdf.jsPDF;
       var widthMM = Number(document.getElementById("paperWidth").value);
@@ -331,13 +433,11 @@
 
       var y = 6;
 
-      // 1. Shop Name
       doc.setFont("helvetica", "bold");
       doc.setFontSize(widthMM === 80 ? 11 : 8.5);
       doc.text(storeName, center, y, { align: "center" });
       y += 3.8;
 
-      // 2. Address, Phone, Email
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6.8);
       if (storeAddress) {
@@ -355,7 +455,6 @@
         y += emailLines.length * 3.1;
       }
 
-      // 3. DL Numbers
       doc.setFontSize(6.5);
       if (dlNo1) {
         doc.text("DL: " + dlNo1, center, y, { align: "center" });
@@ -369,7 +468,6 @@
       doc.line(margin, y, printableRight, y);
       y += 3.8;
 
-      // 4. Invoice No, Date, Time, Patient Name
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
       doc.text("Inv: " + invoiceNo.substring(0, 15), margin, y);
@@ -385,7 +483,6 @@
       doc.line(margin, y, printableRight, y);
       y += 3.8;
 
-      // 5. Table Header
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
       doc.text("MEDICINE / BATCH", margin, y);
@@ -394,7 +491,6 @@
       doc.line(margin, y, printableRight, y);
       y += 3.8;
 
-      // 6. Medicine Items
       var maxNameChars = widthMM === 80 ? 30 : 18;
       items.forEach(function(item) {
         doc.setFont("helvetica", "bold");
@@ -409,7 +505,6 @@
         y += 4.8;
       });
 
-      // 7. Net Total Only
       doc.line(margin, y - 1, printableRight, y - 1);
       y += 4;
       doc.setFont("helvetica", "bold");
@@ -425,6 +520,5 @@
       window.open(doc.output("bloburl"), "_blank");
     });
   </script>
-  <!-- ==================== END OF BLOCK 3 ==================== -->
 </body>
 </html>
