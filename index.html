@@ -3,104 +3,281 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Banamali Medical Hall - Thermal Receipt</title>
+  <title>Banamali Medical Hall — POS Thermal Receipt Studio</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #f4f5f7; color: #111; margin: 0; padding: 24px; }
-    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 24px; border: 1px solid #d0d5dd; border-radius: 6px; }
-    header h1 { margin: 0 0 4px; font-size: 20px; }
-    header p { margin: 0 0 16px; color: #555; font-size: 14px; }
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #f0fdfa;
+      --accent: #0284c7;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --success: #16a34a;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { background: var(--bg); color: var(--text-main); margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+
+    /* Top Clinical Navigation Bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: var(--shadow-sm);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), #0d9488);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800;
+    }
+    .brand-text h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-text span { font-size: 12px; color: var(--text-muted); }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--primary-soft); color: var(--primary-dark);
+      border: 1px solid #ccfbf1; padding: 6px 14px;
+      border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+
+    /* Main Workspace Grid */
+    .workspace {
+      max-width: 1280px; margin: 24px auto; padding: 0 24px;
+      display: grid; grid-template-columns: 1fr 340px; gap: 22px; align-items: start;
+    }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; box-shadow: var(--shadow-md);
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .card-header h2 { margin: 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    /* Drag & Drop Upload Zone */
     .drop-zone {
-      border: 2px dashed #667085; border-radius: 6px; padding: 28px;
-      text-align: center; cursor: pointer; background: #f9fafb;
+      border: 2px dashed #94a3b8; border-radius: 12px; padding: 28px 20px;
+      text-align: center; cursor: pointer; background: #f8fafc;
+      transition: all 0.18s ease;
     }
-    .drop-zone:hover { border-color: #111; background: #f0f2f5; }
-    .controls { display: flex; justify-content: space-between; align-items: center; margin: 16px 0; gap: 12px; }
-    select, input { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; }
-    button {
-      background: #111; color: #fff; border: none; padding: 10px 18px;
-      border-radius: 4px; font-weight: 600; cursor: pointer;
+    .drop-zone:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .drop-icon {
+      width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 50%;
+      background: #e0f2fe; color: var(--accent); display: flex;
+      align-items: center; justify-content: center; font-size: 20px; font-weight: 700;
     }
-    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    .drop-zone p { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+    .drop-zone small { color: var(--text-muted); font-size: 12px; }
+
+    /* Action Bar & Controls */
+    .action-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+    .control-group { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-main); }
+
+    select, input {
+      padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13px; color: var(--text-main); background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12); }
+
+    .btn-primary {
+      background: var(--primary); color: #fff; border: none; padding: 11px 20px;
+      border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25); transition: background 0.15s ease;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-primary:disabled { background: #94a3b8; box-shadow: none; cursor: not-allowed; }
+
     .hidden { display: none; }
-    .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-    .meta-grid label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; gap: 4px; }
+
+    /* Form Grid */
+    .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+    @media (min-width: 720px) { .meta-grid-4 { grid-template-columns: repeat(4, 1fr); } }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field span { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+
+    /* Clinical Medicine Data Table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border: 1px solid #d0d5dd; padding: 6px; text-align: left; }
-    th { background: #f1f5f9; }
-    td input { width: 100%; border: none; padding: 2px; background: transparent; }
-    .total-bar { margin-top: 14px; text-align: right; font-weight: 700; font-size: 15px; }
-    details { margin-top: 16px; font-size: 12px; }
-    pre { background: #1e293b; color: #f8fafc; padding: 10px; border-radius: 4px; max-height: 200px; overflow: auto; }
+    th { background: #f8fafc; color: var(--text-muted); font-weight: 700; font-size: 11.5px; text-transform: uppercase; padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+    td input { width: 100%; border: 1px solid transparent; padding: 6px; border-radius: 6px; background: transparent; font-weight: 500; }
+    td input:hover { border-color: #cbd5e1; background: #fff; }
+    td input:focus { border-color: var(--primary); background: #fff; }
+
+    .summary-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .badge-count { background: #e2e8f0; color: #334155; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .net-box { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+    .net-box input { width: 120px; font-size: 16px; font-weight: 800; text-align: right; color: var(--primary-dark); background: var(--primary-soft); border-color: #99f6e4; }
+
+    /* Live Thermal Paper Preview Panel */
+    .paper-stage {
+      background: #e2e8f0; padding: 18px; border-radius: 10px;
+      display: flex; justify-content: center;
+    }
+    .thermal-paper {
+      width: 230px; background: #fff; color: #000; padding: 14px 10px;
+      font-family: "Courier New", Courier, monospace; font-size: 10.5px;
+      line-height: 1.35; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      border-top: 3px dashed #cbd5e1; border-bottom: 3px dashed #cbd5e1;
+    }
+    .tp-center { text-align: center; }
+    .tp-bold { font-weight: 700; }
+    .tp-hr { border-top: 1px dashed #000; margin: 6px 0; }
+    .tp-row { display: flex; justify-content: space-between; gap: 4px; }
+    .tp-item { margin-bottom: 5px; }
+
+    details { margin-top: 14px; font-size: 12px; color: var(--text-muted); }
+    pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; max-height: 180px; overflow: auto; font-size: 11px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>Banamali Medical Hall — Thermal Receipt Converter</h1>
-      <p id="statusMsg">Loading PDF engine...</p>
-    </header>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">+</div>
+      <div class="brand-text">
+        <h1>BANAMALI MEDICAL HALL</h1>
+        <span>Spirals GST Invoice &rarr; Thermal POS Receipt Converter</span>
+      </div>
+    </div>
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span id="statusMsg">Initializing PDF Engine...</span>
+    </div>
+  </header>
 
-    <div id="dropZone" class="drop-zone">
-      <input type="file" id="pdfInput" accept="application/pdf" hidden />
-      <p><strong>Click to select</strong> or drag &amp; drop Spirals PDF bill here</p>
+  <main class="workspace">
+    <!-- Left Column: Upload & Editable Bill Workspace -->
+    <div>
+      <div class="card">
+        <div id="dropZone" class="drop-zone">
+          <input type="file" id="pdfInput" accept="application/pdf" hidden />
+          <div class="drop-icon">&uarr;</div>
+          <p>Drop Spirals PDF Invoice here or <span style="color: var(--primary); text-decoration: underline;">browse file</span></p>
+          <small>Supports 58mm (2-inch) &amp; 80mm (3-inch) thermal printers &bull; Auto-strips GST breakdown</small>
+        </div>
+
+        <div class="action-bar">
+          <label class="control-group">
+            Roll Size:
+            <select id="paperWidth">
+              <option value="58" selected>58mm (2-Inch Thermal Roll)</option>
+              <option value="80">80mm (3-Inch Thermal Roll)</option>
+            </select>
+          </label>
+          <button id="printBtn" class="btn-primary" disabled>
+            <span>&#128424; Generate &amp; Print Receipt</span>
+          </button>
+        </div>
+      </div>
+
+      <section id="previewSection" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2>Pharmacy &amp; Patient Details</h2>
+            <span style="font-size: 11.5px; color: var(--text-muted);">Editable before printing</span>
+          </div>
+
+          <div class="meta-grid meta-grid-4">
+            <label class="field"><span>Shop Name</span><input type="text" id="storeName" value="BANAMALI MEDICAL HALL" /></label>
+            <label class="field"><span>Address</span><input type="text" id="storeAddress" value="Jalefa Bazar, Sabroom, South Tripura, 799145" /></label>
+            <label class="field"><span>Mobile No.</span><input type="text" id="storePhone" value="8014089096" /></label>
+            <label class="field"><span>Email ID</span><input type="text" id="storeEmail" value="tarapadachakraborty1968@gmail.com" /></label>
+          </div>
+
+          <div class="meta-grid meta-grid-4">
+            <label class="field"><span>DL No. 1</span><input type="text" id="dlNo1" value="RLF20TR2025000522" /></label>
+            <label class="field"><span>DL No. 2</span><input type="text" id="dlNo2" value="RLF21TR2025000510" /></label>
+            <label class="field"><span>Invoice No.</span><input type="text" id="invoiceNo" /></label>
+            <label class="field"><span>Patient Name</span><input type="text" id="patientName" /></label>
+          </div>
+
+          <div class="meta-grid">
+            <label class="field"><span>Invoice Date</span><input type="text" id="billDate" /></label>
+            <label class="field"><span>Invoice Time</span><input type="text" id="billTime" /></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Extracted Medicines</h2>
+            <span id="itemCountBadge" class="badge-count">0 Items</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 36px;">#</th>
+                  <th>Medicine Name</th>
+                  <th style="width: 120px;">Batch No.</th>
+                  <th style="width: 65px;">Qty</th>
+                  <th style="width: 85px;">Rate</th>
+                  <th style="width: 95px;">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="itemsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="summary-footer">
+            <span style="font-size: 12px; color: var(--text-muted);">GST breakdown excluded automatically</span>
+            <div class="net-box">
+              <span>NET TOTAL (Rs.):</span>
+              <input type="text" id="grandTotal" value="0.00" />
+            </div>
+          </div>
+
+          <details>
+            <summary>Inspect Raw Extracted Coordinates (Debug)</summary>
+            <pre id="rawDebug"></pre>
+          </details>
+        </div>
+      </section>
     </div>
 
-    <div class="controls">
-      <label>
-        Paper Width:
-        <select id="paperWidth">
-          <option value="58" selected>58mm (2-inch Roll)</option>
-          <option value="80">80mm (3-inch Roll)</option>
-        </select>
-      </label>
-      <button id="printBtn" disabled>Generate &amp; Print Thermal Receipt</button>
-    </div>
-
-    <section id="previewSection" class="hidden">
-      <div class="meta-grid">
-        <label>Shop Name <input type="text" id="storeName" value="BANAMALI MEDICAL HALL" /></label>
-        <label>Address <input type="text" id="storeAddress" value="Jalefa Bazar, Sabroom, South Tripura, 799145" /></label>
-        <label>Phone No. <input type="text" id="storePhone" value="8014089096" /></label>
-        <label>Email <input type="text" id="storeEmail" value="tarapadachakraborty1968@gmail.com" /></label>
+    <!-- Right Column: Live Thermal Receipt Preview -->
+    <aside class="card" style="position: sticky; top: 82px;">
+      <div class="card-header">
+        <h2>Live Receipt Preview</h2>
+        <span style="font-size: 11px; color: var(--primary); font-weight: 700;">58mm Safe Fit</span>
       </div>
-
-      <div class="meta-grid">
-        <label>DL No. 1 <input type="text" id="dlNo1" value="RLF20TR2025000522" /></label>
-        <label>DL No. 2 <input type="text" id="dlNo2" value="RLF21TR2025000510" /></label>
-        <label>Invoice No. <input type="text" id="invoiceNo" /></label>
-        <label>Patient Name <input type="text" id="patientName" /></label>
+      <div class="paper-stage">
+        <div id="livePaper" class="thermal-paper">
+          <div class="tp-center tp-bold">BANAMALI MEDICAL HALL</div>
+          <div class="tp-center" style="font-size: 9.5px;">Jalefa Bazar, Sabroom, South Tripura, 799145</div>
+          <div class="tp-center" style="font-size: 9.5px;">Mob: 8014089096</div>
+          <div class="tp-center" style="font-size: 9px;">DL: RLF20TR2025000522</div>
+          <div class="tp-center" style="font-size: 9px;">DL: RLF21TR2025000510</div>
+          <div class="tp-hr"></div>
+          <div class="tp-center" style="color: #64748b; padding: 18px 0;">Upload a Spirals PDF to preview thermal receipt</div>
+        </div>
       </div>
-
-      <div class="meta-grid" style="grid-template-columns: repeat(2, 1fr);">
-        <label>Date <input type="text" id="billDate" /></label>
-        <label>Time <input type="text" id="billTime" /></label>
-      </div>
-
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Medicine Name</th>
-            <th>Batch No.</th>
-            <th>Qty</th>
-            <th>Rate</th>
-            <th>Amount</th>
-          </tr>
-        </thead>
-        <tbody id="itemsBody"></tbody>
-      </table>
-
-      <div class="total-bar">
-        <label>Net Total (Rs.): <input type="text" id="grandTotal" /></label>
-      </div>
-
-      <details>
-        <summary>View Raw Extracted PDF Rows (Debug)</summary>
-        <pre id="rawDebug"></pre>
-      </details>
-    </section>
-  </div>
+    </aside>
+  </main>
   <script>
     var HOST = ["https://", "cdnjs.", "cloudflare.", "com/ajax/libs"].join("");
     var PDFJS_URL = HOST + "/pdf.js/3.11.174/pdf.min.js";
@@ -117,15 +294,19 @@
       });
     }
 
+    function escapeAttr(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
     (async function init() {
       var statusMsg = document.getElementById("statusMsg");
       try {
         await loadScript(PDFJS_URL);
         await loadScript(JSPDF_URL);
         pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER_URL;
-        statusMsg.textContent = "Ready! Select or drop a Spirals PDF invoice.";
+        statusMsg.textContent = "POS Ready — Drop Spirals PDF";
       } catch (err) {
-        statusMsg.textContent = "Error loading libraries. Check internet and refresh.";
+        statusMsg.textContent = "Offline Error — Check Internet";
         console.error(err);
       }
     })();
@@ -144,19 +325,75 @@
       if (e.target.files.item(0)) processPDF(e.target.files.item(0));
     });
 
+    function collectFormData() {
+      var items = Array.from(document.querySelectorAll("#itemsBody tr")).map(function(tr) {
+        var inputs = tr.querySelectorAll("input");
+        return {
+          name: inputs.item(0).value,
+          batch: inputs.item(1).value,
+          qty: inputs.item(2).value,
+          rate: inputs.item(3).value,
+          amount: inputs.item(4).value
+        };
+      });
+      return {
+        storeName: document.getElementById("storeName").value.trim().toUpperCase(),
+        storeAddress: document.getElementById("storeAddress").value.trim(),
+        storePhone: document.getElementById("storePhone").value.trim(),
+        storeEmail: document.getElementById("storeEmail").value.trim(),
+        dlNo1: document.getElementById("dlNo1").value.trim(),
+        dlNo2: document.getElementById("dlNo2").value.trim(),
+        invoiceNo: document.getElementById("invoiceNo").value.trim(),
+        patientName: document.getElementById("patientName").value.trim(),
+        billDate: document.getElementById("billDate").value.trim(),
+        billTime: document.getElementById("billTime").value.trim(),
+        grandTotal: document.getElementById("grandTotal").value.trim(),
+        items: items
+      };
+    }
+
+    function updateLivePreview() {
+      var d = collectFormData();
+      var html =
+        '<div class="tp-center tp-bold">' + escapeAttr(d.storeName) + '</div>' +
+        '<div class="tp-center" style="font-size:9px;">' + escapeAttr(d.storeAddress) + '</div>' +
+        '<div class="tp-center" style="font-size:9px;">Mob: ' + escapeAttr(d.storePhone) + '</div>' +
+        '<div class="tp-center" style="font-size:8.5px;">Email: ' + escapeAttr(d.storeEmail) + '</div>' +
+        '<div class="tp-center" style="font-size:8.5px;">DL: ' + escapeAttr(d.dlNo1) + '</div>' +
+        '<div class="tp-center" style="font-size:8.5px;">DL: ' + escapeAttr(d.dlNo2) + '</div>' +
+        '<div class="tp-hr"></div>' +
+        '<div class="tp-row"><span>Inv: ' + escapeAttr(d.invoiceNo.substring(0, 14)) + '</span><span>Dt: ' + escapeAttr(d.billDate) + '</span></div>' +
+        '<div class="tp-row"><span>Pt: ' + escapeAttr(d.patientName.substring(0, 13)) + '</span><span>' + escapeAttr(d.billTime.substring(0, 12)) + '</span></div>' +
+        '<div class="tp-hr"></div>' +
+        '<div class="tp-row tp-bold"><span>MEDICINE / BATCH</span><span>AMT</span></div>' +
+        '<div class="tp-hr"></div>';
+
+      d.items.forEach(function(it) {
+        html +=
+          '<div class="tp-item">' +
+          '<div class="tp-row tp-bold"><span>' + escapeAttr(it.name.substring(0, 18)) + '</span><span>' + escapeAttr(it.amount) + '</span></div>' +
+          '<div style="font-size:9px;">B:' + escapeAttr(it.batch) + ' Q:' + escapeAttr(it.qty) + 'x' + escapeAttr(it.rate) + '</div>' +
+          '</div>';
+      });
+
+      html +=
+        '<div class="tp-hr"></div>' +
+        '<div class="tp-row tp-bold" style="font-size:12px;"><span>NET TOTAL:</span><span>Rs.' + escapeAttr(d.grandTotal) + '</span></div>' +
+        '<div class="tp-center" style="margin-top:8px;font-size:9.5px;">Thank You! Get Well Soon.</div>';
+
+      document.getElementById("livePaper").innerHTML = html;
+      document.getElementById("itemCountBadge").textContent = d.items.length + " Items";
+    }
+
+    document.addEventListener("input", function(e) {
+      if (e.target.tagName === "INPUT") updateLivePreview();
+    });
+
     async function extractSpiralsData(file) {
       var buffer = await file.arrayBuffer();
       var pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
 
-      var bill = {
-        invoiceNo: "",
-        date: "",
-        time: "",
-        patientName: "Cash Customer",
-        items: new Array(),
-        total: "0.00"
-      };
-
+      var bill = { invoiceNo: "", date: "", time: "", patientName: "Cash Customer", items: new Array(), total: "0.00" };
       var debugLog = new Array();
 
       for (var p = 1; p <= pdf.numPages; p++) {
@@ -166,14 +403,9 @@
         var rawItems = content.items
           .filter(function(i) { return i.str.trim() !== ""; })
           .map(function(i) {
-            return {
-              text: i.str.trim(),
-              x: Math.round(i.transform.at(4)),
-              y: Math.round(i.transform.at(5))
-            };
+            return { text: i.str.trim(), x: Math.round(i.transform.at(4)), y: Math.round(i.transform.at(5)) };
           });
 
-        // 1. Deduplicate identical overlapping text layers
         var items = new Array();
         for (var d = 0; d < rawItems.length; d++) {
           var cand = rawItems.at(d);
@@ -183,32 +415,26 @@
           if (!isDup) items.push(cand);
         }
 
-        // 2. Locate exact header columns
-        var srHeader = items.find(function(i) { return /^SR\.?$/i.test(i.text); });
-        var hsnHeader = items.find(function(i) { return /^HSN$/i.test(i.text); });
-        var partHeader = items.find(function(i) { return /^PARTICULARS$/i.test(i.text); });
-        var packHeader = items.find(function(i) { return /^PACK$/i.test(i.text); });
+        var hsnHeader   = items.find(function(i) { return /^HSN$/i.test(i.text); });
+        var partHeader  = items.find(function(i) { return /^PARTICULARS$/i.test(i.text); });
+        var packHeader  = items.find(function(i) { return /^PACK$/i.test(i.text); });
         var batchHeader = items.find(function(i) { return /^BATCH/i.test(i.text); });
-        var expHeader = items.find(function(i) { return /^EXP/i.test(i.text); });
-        var mrpHeader = items.find(function(i) { return /^MRP$/i.test(i.text); });
-        var qtyHeader = items.find(function(i) { return /^QTY$/i.test(i.text); });
-        var rateHeader = items.find(function(i) { return /^RATE$/i.test(i.text); });
-        var disHeader = items.find(function(i) { return /^DIS/i.test(i.text); });
-        var amtHeader = items.find(function(i) { return /^AMOUNT$/i.test(i.text); });
+        var expHeader   = items.find(function(i) { return /^EXP/i.test(i.text); });
+        var mrpHeader   = items.find(function(i) { return /^MRP$/i.test(i.text); });
+        var qtyHeader   = items.find(function(i) { return /^QTY$/i.test(i.text); });
+        var rateHeader  = items.find(function(i) { return /^RATE$/i.test(i.text); });
+        var disHeader   = items.find(function(i) { return /^DIS/i.test(i.text); });
+        var amtHeader   = items.find(function(i) { return /^AMOUNT$/i.test(i.text); });
 
         var tableTopY = partHeader ? partHeader.y - 4 : 680;
 
-        // 3. Extract Top-Right Box (Invoice No, Date, Time, Patient Name) from x > 360 & y > tableTopY
         if (p === 1) {
           var topRightItems = items.filter(function(i) { return i.x > 360 && i.y > tableTopY; });
           var trLines = new Array();
           for (var t = 0; t < topRightItems.length; t++) {
             var it = topRightItems.at(t);
             var lObj = trLines.find(function(l) { return Math.abs(l.y - it.y) <= 4; });
-            if (!lObj) {
-              lObj = { y: it.y, cells: new Array() };
-              trLines.push(lObj);
-            }
+            if (!lObj) { lObj = { y: it.y, cells: new Array() }; trLines.push(lObj); }
             lObj.cells.push(it);
           }
           trLines.sort(function(a, b) { return b.y - a.y; });
@@ -216,7 +442,6 @@
           for (var u = 0; u < trLines.length; u++) {
             trLines.at(u).cells.sort(function(a, b) { return a.x - b.x; });
             var sLine = trLines.at(u).cells.map(function(c) { return c.text; }).join(" ");
-
             if (/Invoice\s*No/i.test(sLine)) {
               var mInv = sLine.match(/Invoice\s*No\.?\s*[:\-]?\s*(.+)$/i);
               if (mInv) bill.invoiceNo = mInv.at(1).replace(/^[:\s]+/, "").trim();
@@ -232,128 +457,82 @@
             }
           }
         }
-        // 4. Find Footer Top Y ("Total Qty", "Sub Total", or "Bank Details")
-        var footerItems = items.filter(function(i) {
-          return i.y < tableTopY && (/Total\s*Qty/i.test(i.text) || /Sub\s*Total/i.test(i.text) || /Bank\s*Details/i.test(i.text) || /^Total$/i.test(i.text));
-        });
-        footerItems.sort(function(a, b) { return b.y - a.y; });
-        var tableBottomY = footerItems.length > 0 ? footerItems.at(0).y + 6 : 120;
+        // Scan down to Y=45 (above footer) so both standard and combined PDFs extract all rows
+        var pageFooter = items.find(function(i) { return /SPIRALS\s*Health|Page\s*1\//i.test(i.text); });
+        var tableBottomY = pageFooter ? pageFooter.y + 10 : 45;
 
-        // 5. Extract Exact "Net Amount" from the bottom-right summary box
-        var netLabel = items.find(function(i) { return i.y <= tableBottomY && /Net\s*Amount/i.test(i.text); });
-        if (!netLabel) {
-          var netTok = items.find(function(i) { return i.y <= tableBottomY && /^Net$/i.test(i.text); });
-          if (netTok) netLabel = netTok;
-        }
-        if (netLabel) {
-          var netCells = items.filter(function(i) {
-            return Math.abs(i.y - netLabel.y) <= 5 && i.x > netLabel.x;
-          });
+        // Pick lowest Net Amount on the page
+        var netCandidates = items.filter(function(i) { return /Net\s*Amount/i.test(i.text) || /^Net$/i.test(i.text); });
+        netCandidates.sort(function(a, b) { return a.y - b.y; });
+        for (var nc = 0; nc < netCandidates.length; nc++) {
+          var candLabel = netCandidates.at(nc);
+          var netCells = items.filter(function(i) { return Math.abs(i.y - candLabel.y) <= 5 && i.x > candLabel.x; });
           netCells.sort(function(a, b) { return a.x - b.x; });
+          var foundTotal = "";
           for (var n = netCells.length - 1; n >= 0; n--) {
             var numStr = netCells.at(n).text.replace(/,/g, "");
-            if (/^\d+\.\d{2}$/.test(numStr)) {
-              bill.total = netCells.at(n).text;
-              break;
-            }
+            if (/^\d+\.\d{2}$/.test(numStr)) { foundTotal = netCells.at(n).text; break; }
           }
+          if (foundTotal) { bill.total = foundTotal; break; }
         }
 
-        // 6. Lock onto SR 1's exact X coordinate and collect all sequential SR numbers (1, 2, 3... N)
-        var srApproxX = srHeader ? srHeader.x : 35;
-        var firstSr = items.find(function(i) {
-          return Math.abs(i.x - srApproxX) <= 25 && i.y < tableTopY && i.y > tableBottomY && i.text === "1";
-        });
-        var exactSrX = firstSr ? firstSr.x : srApproxX;
+        var hHsn   = hsnHeader   ? hsnHeader.x   : 68;
+        var hPart  = partHeader  ? partHeader.x  : 135;
+        var hPack  = packHeader  ? packHeader.x  : 215;
+        var hBatch = batchHeader ? batchHeader.x : 265;
+        var hExp   = expHeader   ? expHeader.x   : 320;
+        var hMrp   = mrpHeader   ? mrpHeader.x   : 365;
+        var hQty   = qtyHeader   ? qtyHeader.x   : 405;
+        var hRate  = rateHeader  ? rateHeader.x  : 445;
+        var hDis   = disHeader   ? disHeader.x   : 485;
+        var hAmt   = amtHeader   ? amtHeader.x   : 530;
 
-        var srNodes = items.filter(function(i) {
-          return Math.abs(i.x - exactSrX) <= 12 && i.y < tableTopY && i.y > tableBottomY && /^\d+$/.test(i.text);
-        });
-        srNodes.sort(function(a, b) { return b.y - a.y; });
+        var boundPartLeft   = (hHsn + hPart) / 2 - 15;
+        var boundPartRight  = (hPart + hPack) / 2 + 12;
+        var boundBatchLeft  = (hPack + hBatch) / 2;
+        var boundBatchRight = (hBatch + hExp) / 2;
+        var boundQtyLeft    = (hMrp + hQty) / 2;
+        var boundQtyRight   = (hQty + hRate) / 2;
+        var boundRateRight  = (hRate + hDis) / 2;
+        var boundAmtLeft    = (hDis + hAmt) / 2;
 
-        var cleanSr = new Array();
-        for (var q = 0; q < srNodes.length; q++) {
-          if (cleanSr.length === 0 || Math.abs(cleanSr.at(-1).y - srNodes.at(q).y) > 5) {
-            cleanSr.push(srNodes.at(q));
-          }
+        var tableItems = items.filter(function(i) { return i.y < tableTopY && i.y > tableBottomY; });
+        var rowBuckets = new Array();
+        for (var k = 0; k < tableItems.length; k++) {
+          var cell = tableItems.at(k);
+          var bucket = rowBuckets.find(function(b) { return Math.abs(b.y - cell.y) <= 4; });
+          if (!bucket) { bucket = { y: cell.y, cells: new Array() }; rowBuckets.push(bucket); }
+          bucket.cells.push(cell);
         }
+        rowBuckets.sort(function(a, b) { return b.y - a.y; });
 
-        // 7. Column X Boundaries & Centers
-        var partMinX = hsnHeader ? hsnHeader.x + 15 : exactSrX + 25;
-        var partMaxX = packHeader ? packHeader.x - 10 : 195;
-
-        var colCenters = [
-          { key: "pack", x: packHeader ? packHeader.x : 215 },
-          { key: "batch", x: batchHeader ? batchHeader.x : 265 },
-          { key: "exp", x: expHeader ? expHeader.x : 320 },
-          { key: "mrp", x: mrpHeader ? mrpHeader.x : 365 },
-          { key: "qty", x: qtyHeader ? qtyHeader.x : 405 },
-          { key: "rate", x: rateHeader ? rateHeader.x : 445 },
-          { key: "dis", x: disHeader ? disHeader.x : 485 },
-          { key: "amt", x: amtHeader ? amtHeader.x : 530 }
-        ];
-
-        // 8. Extract PARTICULARS, BATCH, QTY, RATE, and AMOUNT for each SR row band
-        for (var s = 0; s < cleanSr.length; s++) {
-          var curr = cleanSr.at(s);
-          var prev = s > 0 ? cleanSr.at(s - 1) : null;
-          var next = s < cleanSr.length - 1 ? cleanSr.at(s + 1) : null;
-
-          var bandTop = prev ? (prev.y + curr.y) / 2 : tableTopY;
-          var avgStep = cleanSr.length > 1 ? Math.abs(cleanSr.at(0).y - cleanSr.at(-1).y) / (cleanSr.length - 1) : 18;
-          var bandBottom = next ? (curr.y + next.y) / 2 : Math.max(tableBottomY, curr.y - (avgStep * 0.65));
-
-          var rowCells = items.filter(function(i) {
-            return i.y <= bandTop && i.y > bandBottom && i.x > exactSrX + 12;
-          });
-          rowCells.sort(function(a, b) { return a.x - b.x; });
+        for (var r = 0; r < rowBuckets.length; r++) {
+          var cells = rowBuckets.at(r).cells;
+          cells.sort(function(a, b) { return a.x - b.x; });
 
           var partWords = new Array();
-          var rowData = { batch: "", qty: "", rate: "", amount: "" };
+          var batch = "", qty = "", rate = "", amount = "";
 
-          for (var c = 0; c < rowCells.length; c++) {
-            var cell = rowCells.at(c);
-
-            if (cell.x >= partMinX && cell.x < partMaxX) {
-              partWords.push(cell.text);
-              continue;
-            }
-
-            if (cell.x >= partMaxX) {
-              var bestCol = colCenters.at(0);
-              var bestDist = Math.abs(cell.x - bestCol.x);
-              for (var colIdx = 1; colIdx < colCenters.length; colIdx++) {
-                var dist = Math.abs(cell.x - colCenters.at(colIdx).x);
-                if (dist < bestDist) {
-                  bestDist = dist;
-                  bestCol = colCenters.at(colIdx);
-                }
-              }
-
-              if (bestCol.key === "batch") rowData.batch = cell.text;
-              if (bestCol.key === "qty") rowData.qty = cell.text;
-              if (bestCol.key === "rate") rowData.rate = cell.text;
-              if (bestCol.key === "amt") rowData.amount = cell.text;
-            }
+          for (var c = 0; c < cells.length; c++) {
+            var it = cells.at(c);
+            var x = it.x;
+            if (x >= boundPartLeft && x < boundPartRight) partWords.push(it.text);
+            else if (x >= boundBatchLeft && x < boundBatchRight) batch = it.text;
+            else if (x >= boundQtyLeft && x < boundQtyRight) qty = it.text;
+            else if (x >= boundQtyRight && x < boundRateRight) rate = it.text;
+            else if (x >= boundAmtLeft) amount = it.text;
           }
 
           var particulars = partWords.join(" ").trim();
-          debugLog.push(
-            "SR " + curr.text + " | " + particulars +
-            " | B:" + rowData.batch +
-            " | Q:" + rowData.qty +
-            " | R:" + rowData.rate +
-            " | A:" + rowData.amount
-          );
+          debugLog.push("P" + p + " Y=" + rowBuckets.at(r).y + " | " + particulars + " | B:" + batch + " | Q:" + qty + " | R:" + rate + " | A:" + amount);
 
-          if (particulars && rowData.amount) {
-            bill.items.push({
-              name: particulars,
-              batch: rowData.batch,
-              qty: rowData.qty || "1",
-              rate: rowData.rate || rowData.amount,
-              amount: rowData.amount
-            });
+          if (particulars && amount && /^\d[\d,]*\.\d{2}$/.test(amount)) {
+            bill.items.push({ name: particulars, batch: batch, qty: qty || "1", rate: rate || amount, amount: amount });
+          } else if (particulars && !amount && bill.items.length > 0) {
+            var prevItem = bill.items.at(-1);
+            if (!prevItem.name.toLowerCase().endsWith(particulars.toLowerCase())) {
+              prevItem.name = prevItem.name + " " + particulars;
+            }
           }
         }
       }
@@ -377,114 +556,74 @@
         var tr = document.createElement("tr");
         tr.innerHTML =
           "<td>" + (i + 1) + "</td>" +
-          '<td><input value="' + item.name + '" /></td>' +
-          '<td><input value="' + item.batch + '" /></td>' +
-          '<td><input value="' + item.qty + '" /></td>' +
-          '<td><input value="' + item.rate + '" /></td>' +
-          '<td><input value="' + item.amount + '" /></td>';
+          '<td><input value="' + escapeAttr(item.name) + '" /></td>' +
+          '<td><input value="' + escapeAttr(item.batch) + '" /></td>' +
+          '<td><input value="' + escapeAttr(item.qty) + '" /></td>' +
+          '<td><input value="' + escapeAttr(item.rate) + '" /></td>' +
+          '<td><input value="' + escapeAttr(item.amount) + '" /></td>';
         tbody.appendChild(tr);
       });
 
       document.getElementById("previewSection").classList.remove("hidden");
       printBtn.disabled = false;
+      updateLivePreview();
+      document.getElementById("statusMsg").textContent = "Loaded " + bill.items.length + " Medicines";
     }
+
     printBtn.addEventListener("click", function() {
       var jsPDF = window.jspdf.jsPDF;
+      var d = collectFormData();
       var widthMM = Number(document.getElementById("paperWidth").value);
       var margin = 2;
       var printableWidth = widthMM === 58 ? 46 : 70;
       var printableRight = margin + printableWidth;
       var center = margin + (printableWidth / 2);
 
-      var storeName = document.getElementById("storeName").value.trim().toUpperCase();
-      var storeAddress = document.getElementById("storeAddress").value.trim();
-      var storePhone = document.getElementById("storePhone").value.trim();
-      var storeEmail = document.getElementById("storeEmail").value.trim();
-      var dlNo1 = document.getElementById("dlNo1").value.trim();
-      var dlNo2 = document.getElementById("dlNo2").value.trim();
-      var invoiceNo = document.getElementById("invoiceNo").value.trim();
-      var patientName = document.getElementById("patientName").value.trim();
-      var billDate = document.getElementById("billDate").value.trim();
-      var billTime = document.getElementById("billTime").value.trim();
-      var grandTotal = document.getElementById("grandTotal").value.trim();
-
-      var items = Array.from(document.querySelectorAll("#itemsBody tr")).map(function(tr) {
-        var inputs = tr.querySelectorAll("input");
-        return {
-          name: inputs.item(0).value,
-          batch: inputs.item(1).value,
-          qty: inputs.item(2).value,
-          rate: inputs.item(3).value,
-          amount: inputs.item(4).value
-        };
-      });
-
-      var totalHeight = 92 + items.length * 9;
-
-      var doc = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: new Array(widthMM, totalHeight)
-      });
+      var totalHeight = 94 + d.items.length * 9;
+      var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: new Array(widthMM, totalHeight) });
 
       doc.setTextColor(0, 0, 0);
       doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.35);
 
       var y = 6;
-
       doc.setFont("helvetica", "bold");
       doc.setFontSize(widthMM === 80 ? 11 : 8.5);
-      doc.text(storeName, center, y, { align: "center" });
+      doc.text(d.storeName, center, y, { align: "center" });
       y += 3.8;
 
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(6.8);
-      if (storeAddress) {
-        var addrLines = doc.splitTextToSize(storeAddress, printableWidth);
+      if (d.storeAddress) {
+        var addrLines = doc.splitTextToSize(d.storeAddress, printableWidth);
         doc.text(addrLines, center, y, { align: "center" });
         y += addrLines.length * 3.1;
       }
-      if (storePhone) {
-        doc.text("Mob: " + storePhone, center, y, { align: "center" });
-        y += 3.1;
-      }
-      if (storeEmail) {
-        var emailLines = doc.splitTextToSize("Email: " + storeEmail, printableWidth);
+      if (d.storePhone) { doc.text("Mob: " + d.storePhone, center, y, { align: "center" }); y += 3.1; }
+      if (d.storeEmail) {
+        var emailLines = doc.splitTextToSize("Email: " + d.storeEmail, printableWidth);
         doc.text(emailLines, center, y, { align: "center" });
         y += emailLines.length * 3.1;
       }
 
       doc.setFontSize(6.5);
-      if (dlNo1) {
-        doc.text("DL: " + dlNo1, center, y, { align: "center" });
-        y += 3.0;
-      }
-      if (dlNo2) {
-        doc.text("DL: " + dlNo2, center, y, { align: "center" });
-        y += 3.2;
-      }
+      if (d.dlNo1) { doc.text("DL: " + d.dlNo1, center, y, { align: "center" }); y += 3.0; }
+      if (d.dlNo2) { doc.text("DL: " + d.dlNo2, center, y, { align: "center" }); y += 3.2; }
 
       doc.line(margin, y, printableRight, y);
       y += 3.8;
 
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
-      doc.text("Inv: " + invoiceNo.substring(0, 15), margin, y);
-      doc.text("Dt: " + billDate, printableRight, y, { align: "right" });
+      doc.text("Inv: " + d.invoiceNo.substring(0, 15), margin, y);
+      doc.text("Dt: " + d.billDate, printableRight, y, { align: "right" });
       y += 3.4;
 
-      doc.text("Pt: " + patientName.substring(0, 14), margin, y);
-      if (billTime) {
-        doc.text(billTime, printableRight, y, { align: "right" });
-      }
+      doc.text("Pt: " + d.patientName.substring(0, 14), margin, y);
+      if (d.billTime) doc.text(d.billTime.substring(0, 14), printableRight, y, { align: "right" });
       y += 2.2;
 
       doc.line(margin, y, printableRight, y);
       y += 3.8;
 
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
       doc.text("MEDICINE / BATCH", margin, y);
       doc.text("AMT", printableRight, y, { align: "right" });
       y += 2;
@@ -492,12 +631,10 @@
       y += 3.8;
 
       var maxNameChars = widthMM === 80 ? 30 : 18;
-      items.forEach(function(item) {
-        doc.setFont("helvetica", "bold");
+      d.items.forEach(function(item) {
         doc.setFontSize(7.5);
         doc.text(item.name.substring(0, maxNameChars), margin, y);
         doc.text(item.amount, printableRight, y, { align: "right" });
-
         y += 3.4;
         doc.setFontSize(6.8);
         var batchTxt = item.batch ? "B:" + item.batch + " " : "";
@@ -507,10 +644,9 @@
 
       doc.line(margin, y - 1, printableRight, y - 1);
       y += 4;
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
       doc.text("NET TOTAL:", margin, y);
-      doc.text("Rs." + grandTotal, printableRight, y, { align: "right" });
+      doc.text("Rs." + d.grandTotal, printableRight, y, { align: "right" });
 
       y += 5.5;
       doc.setFontSize(7);
