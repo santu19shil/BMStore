@@ -101,12 +101,8 @@
       </details>
     </section>
   </div>
-
-
-  
-
-
-    <script>
+  <!-- ==================== BLOCK 2: PDF EXTRACTION & PARSER ==================== -->
+  <script>
     var HOST = ["https://", "cdnjs.", "cloudflare.", "com/ajax/libs"].join("");
     var PDFJS_URL = HOST + "/pdf.js/3.11.174/pdf.min.js";
     var WORKER_URL = HOST + "/pdf.js/3.11.174/pdf.worker.min.js";
@@ -168,10 +164,11 @@
             };
           });
 
+        // Tight Y tolerance (<= 2) keeps 16-30 tightly packed rows from merging
         var buckets = new Array();
         for (var k = 0; k < items.length; k++) {
           var item = items.at(k);
-          var row = buckets.find(function(b) { return Math.abs(b.y - item.y) <= 4; });
+          var row = buckets.find(function(b) { return Math.abs(b.y - item.y) <= 2; });
           if (!row) {
             row = { y: item.y, items: new Array() };
             buckets.push(row);
@@ -204,19 +201,19 @@
         var row = rows.at(r);
         var lineStr = row.join(" ");
 
-        var invMatch = lineStr.match(/Invoice\s*No\.?\s*[:\-]?\s*([A-Z0-9\-\/]+)/i);
-        if (invMatch && !bill.invoiceNo) bill.invoiceNo = invMatch.at(1);
+        var invMatch = lineStr.match(/Invoice\s*No\.?\s*[:\-]?\s*(.+)$/i);
+        if (invMatch && !bill.invoiceNo) bill.invoiceNo = invMatch.at(1).replace(/^[:\s]+/, "").trim();
 
         var dateMatch = lineStr.match(/Date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
         if (dateMatch && !bill.date) bill.date = dateMatch.at(1);
 
-        var timeMatch = lineStr.match(/Time\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)/i);
-        if (timeMatch && !bill.time) bill.time = timeMatch.at(1);
+        var timeMatch = lineStr.match(/Time\s*[:\-]?\s*([0-9:\-\s]+(?:AM|PM))/i);
+        if (timeMatch && !bill.time) bill.time = timeMatch.at(1).trim();
 
         var patMatch = lineStr.match(/Patient\s*Name\s*[:\-]\s*([A-Za-z0-9\s\.]+)/i);
         if (patMatch && !insideTable) bill.patientName = patMatch.at(1).trim();
 
-        if (/PARTICULARS/i.test(lineStr) && /BATCH/i.test(lineStr) && /AMOUNT/i.test(lineStr)) {
+        if (/PARTICULARS/i.test(lineStr) && /AMOUNT/i.test(lineStr)) {
           insideTable = true;
           continue;
         }
@@ -230,23 +227,23 @@
           if (netMatch) bill.total = netMatch.at(1);
         }
 
-        if (insideTable && row.length >= 7) {
+        if (insideTable && row.length >= 5) {
           var amount = row.at(-1);
           var rate = row.at(-3);
           var qty = row.at(-4);
 
-          if (/^\d+(\.\d+)?$/.test(amount.replace(/,/g, ""))) {
+          if (/^\d+(\.\d+)?$/.test(amount.replace(/,/g, "")) && /^\d+$/.test(qty)) {
             var startIdx = /^\d+\.?$/.test(row.at(0)) ? 1 : 0;
             var cursor = row.length - 5;
 
-            if (/^\d{2}[\/\-]\d{2,4}$/.test(row.at(cursor))) {
+            if (cursor > startIdx && /^\d{2}[\/\-]\d{2,4}$/.test(row.at(cursor))) {
               cursor -= 1;
             }
 
-            var batch = row.at(cursor) || "";
+            var batch = cursor >= startIdx ? row.at(cursor) : "";
             cursor -= 1;
 
-            var name = row.slice(startIdx, cursor).join(" ");
+            var name = cursor > startIdx ? row.slice(startIdx, cursor).join(" ") : row.slice(startIdx, row.length - 4).join(" ");
             if (name) {
               bill.items.push({ name: name, batch: batch, qty: qty, rate: rate, amount: amount });
             }
@@ -287,16 +284,11 @@
       document.getElementById("previewSection").classList.remove("hidden");
       printBtn.disabled = false;
     }
-
-
- 
-
-
-
+  <!-- ==================== END OF BLOCK 2 ==================== -->
+  <!-- ==================== BLOCK 3: THERMAL RECEIPT GENERATOR ==================== -->
     printBtn.addEventListener("click", function() {
       var jsPDF = window.jspdf.jsPDF;
       var widthMM = Number(document.getElementById("paperWidth").value);
-      // 58mm roll has ~48mm printable width; 46mm keeps right-side amounts from clipping
       var margin = 2;
       var printableWidth = widthMM === 58 ? 46 : 70;
       var printableRight = margin + printableWidth;
@@ -380,7 +372,7 @@
       // 4. Invoice No, Date, Time, Patient Name
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
-      doc.text("Inv: " + invoiceNo, margin, y);
+      doc.text("Inv: " + invoiceNo.substring(0, 15), margin, y);
       doc.text("Dt: " + billDate, printableRight, y, { align: "right" });
       y += 3.4;
 
@@ -402,7 +394,7 @@
       doc.line(margin, y, printableRight, y);
       y += 3.8;
 
-      // 6. Medicine Items (All bold for dark, crisp thermal printing)
+      // 6. Medicine Items
       var maxNameChars = widthMM === 80 ? 30 : 18;
       items.forEach(function(item) {
         doc.setFont("helvetica", "bold");
@@ -417,7 +409,7 @@
         y += 4.8;
       });
 
-      // 7. Grand Total Only
+      // 7. Net Total Only
       doc.line(margin, y - 1, printableRight, y - 1);
       y += 4;
       doc.setFont("helvetica", "bold");
@@ -433,5 +425,6 @@
       window.open(doc.output("bloburl"), "_blank");
     });
   </script>
+  <!-- ==================== END OF BLOCK 3 ==================== -->
 </body>
 </html>
