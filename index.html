@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Banamali Medical Hall - Thermal Receipt Converter</title>
+  <title>Banamali Medical Hall - Thermal Receipt</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #f4f5f7; color: #111; margin: 0; padding: 24px; }
-    .container { max-width: 920px; margin: 0 auto; background: #fff; padding: 24px; border: 1px solid #d0d5dd; border-radius: 6px; }
+    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 24px; border: 1px solid #d0d5dd; border-radius: 6px; }
     header h1 { margin: 0 0 4px; font-size: 20px; }
     header p { margin: 0 0 16px; color: #555; font-size: 14px; }
     .drop-zone {
@@ -37,7 +37,7 @@
 <body>
   <div class="container">
     <header>
-      <h1>BANAMALI MEDICAL HALL — Thermal Receipt Converter</h1>
+      <h1>Banamali Medical Hall — Thermal Receipt Converter</h1>
       <p id="statusMsg">Loading PDF engine...</p>
     </header>
 
@@ -92,7 +92,7 @@
       </table>
 
       <div class="total-bar">
-        <label>Net Payable Total (Rs.): <input type="text" id="grandTotal" /></label>
+        <label>Net Total (Rs.): <input type="text" id="grandTotal" /></label>
       </div>
 
       <details>
@@ -101,7 +101,13 @@
       </details>
     </section>
   </div>
+
+
+<!-- ==================== BLOCK 2: PDF EXTRACTION & PARSER ==================== -->
   <script>
+
+
+    <script>
     var HOST = ["https://", "cdnjs.", "cloudflare.", "com/ajax/libs"].join("");
     var PDFJS_URL = HOST + "/pdf.js/3.11.174/pdf.min.js";
     var WORKER_URL = HOST + "/pdf.js/3.11.174/pdf.worker.min.js";
@@ -183,7 +189,6 @@
       return rows;
     }
 
-    // Tailored specifically for Spirals Health Invoice layout
     function parseSpiralsBill(rows) {
       var bill = {
         invoiceNo: "",
@@ -200,69 +205,49 @@
         var row = rows.at(r);
         var lineStr = row.join(" ");
 
-        // Header fields: Invoice No. : 926709 | Date : 31-12-2026 | Time : 05:22 PM | Patient Name : PRANTU
         var invMatch = lineStr.match(/Invoice\s*No\.?\s*[:\-]?\s*([A-Z0-9\-\/]+)/i);
         if (invMatch && !bill.invoiceNo) bill.invoiceNo = invMatch.at(1);
 
         var dateMatch = lineStr.match(/Date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
         if (dateMatch && !bill.date) bill.date = dateMatch.at(1);
 
-        var timeMatch = lineStr.match(/Time\s*[:\-]?\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
+        var timeMatch = lineStr.match(/Time\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)/i);
         if (timeMatch && !bill.time) bill.time = timeMatch.at(1);
 
-        var patMatch = lineStr.match(/Patient\s*Name\s*[:\-]?\s*([A-Za-z0-9\s\.\-\(\)]+)/i);
+        var patMatch = lineStr.match(/Patient\s*Name\s*[:\-]\s*([A-Za-z0-9\s\.]+)/i);
         if (patMatch && !insideTable) bill.patientName = patMatch.at(1).trim();
 
-        // Detect Spirals Medicine Table Header (SR. | HSN | PARTICULARS | PACK | BATCH NO. | EXP. DT | MRP | QTY | RATE | DIS AMT | AMOUNT)
         if (/PARTICULARS/i.test(lineStr) && /BATCH/i.test(lineStr) && /AMOUNT/i.test(lineStr)) {
           insideTable = true;
           continue;
         }
 
-        // Stop reading items when Total Qty / Bank Details / Sub Total starts
-        if (insideTable && /^(?:Total\s*Qty|Bank\s*Details|Sub\s*Total)/i.test(lineStr)) {
+        if (insideTable && /(?:Total\s*Qty|Bank\s*Details|Sub\s*Total)/i.test(lineStr)) {
           insideTable = false;
         }
 
-        // Capture Net Amount (e.g., Net Amount : 428.00)
         if (/Net\s*Amount\s*[:\-]/i.test(lineStr)) {
           var netMatch = lineStr.match(/Net\s*Amount\s*[:\-]?\s*([\d,]+\.\d{2})/i);
           if (netMatch) bill.total = netMatch.at(1);
         }
 
-        // Parse Spirals Medicine Row from right to left so blank EXP. DT or HSN never breaks columns
-        // Rightmost 5 columns in Spirals are always: [MRP, QTY, RATE, DIS AMT, AMOUNT]
         if (insideTable && row.length >= 7) {
           var amount = row.at(-1);
-          var disAmt = row.at(-2);
           var rate = row.at(-3);
           var qty = row.at(-4);
 
-          if (/^\d+(\.\d+)?$/.test(amount.replace(/,/g, "")) && /^\d+(\.\d+)?$/.test(qty)) {
-            // Left of MRP (row.length - 5) is optional EXP. DT (MM/YY), then BATCH NO., then PACK
-            var leftIdx = row.length - 6;
+          if (/^\d+(\.\d+)?$/.test(amount.replace(/,/g, ""))) {
+            var startIdx = /^\d+\.?$/.test(row.at(0)) ? 1 : 0;
+            var cursor = row.length - 5;
 
-            // Skip EXP. DT if present (e.g., "01/28" or "11/27")
-            if (leftIdx >= 1 && /^\d{2}\/\d{2,4}$/.test(row.at(leftIdx))) {
-              leftIdx -= 1;
+            if (/^\d{2}[\/\-]\d{2,4}$/.test(row.at(cursor))) {
+              cursor -= 1;
             }
 
-            // Now row.at(leftIdx) is BATCH NO. (e.g., "C26PZDA002", "26443232")
-            var batch = leftIdx >= 1 ? row.at(leftIdx) : "";
-            leftIdx -= 1;
+            var batch = row.at(cursor) || "";
+            cursor -= 1;
 
-            // Skip PACK column (e.g., "1*10", "1", "1*15")
-            if (leftIdx >= 1 && /^\d+(?:\*\d+)?$/.test(row.at(leftIdx))) {
-              leftIdx -= 1;
-            }
-
-            // Start after SR. number (and optional HSN)
-            var startIdx = /^\d+$/.test(row.at(0)) ? 1 : 0;
-            if (startIdx <= leftIdx && /^\d{4,8}$/.test(row.at(startIdx)) && leftIdx - startIdx >= 1) {
-              startIdx += 1; // Skip HSN if present
-            }
-
-            var name = row.slice(startIdx, leftIdx + 1).join(" ");
+            var name = row.slice(startIdx, cursor).join(" ");
             if (name) {
               bill.items.push({ name: name, batch: batch, qty: qty, rate: rate, amount: amount });
             }
@@ -303,12 +288,20 @@
       document.getElementById("previewSection").classList.remove("hidden");
       printBtn.disabled = false;
     }
+
+
+ <!-- ==================== BLOCK 3: THERMAL RECEIPT GENERATOR ==================== -->
+
+
+
     printBtn.addEventListener("click", function() {
       var jsPDF = window.jspdf.jsPDF;
       var widthMM = Number(document.getElementById("paperWidth").value);
-      var margin = 3;
-      var printableRight = widthMM - margin;
-      var center = widthMM / 2;
+      // 58mm roll has ~48mm printable width; 46mm keeps right-side amounts from clipping
+      var margin = 2;
+      var printableWidth = widthMM === 58 ? 46 : 70;
+      var printableRight = margin + printableWidth;
+      var center = margin + (printableWidth / 2);
 
       var storeName = document.getElementById("storeName").value.trim().toUpperCase();
       var storeAddress = document.getElementById("storeAddress").value.trim();
@@ -333,7 +326,7 @@
         };
       });
 
-      var totalHeight = 88 + items.length * 9;
+      var totalHeight = 92 + items.length * 9;
 
       var doc = new jsPDF({
         orientation: "portrait",
@@ -343,100 +336,98 @@
 
       doc.setTextColor(0, 0, 0);
       doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.3);
+      doc.setLineWidth(0.35);
 
-      var y = 7;
+      var y = 6;
 
       // 1. Shop Name
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(widthMM === 80 ? 11 : 10);
+      doc.setFontSize(widthMM === 80 ? 11 : 8.5);
       doc.text(storeName, center, y, { align: "center" });
-      y += 4;
+      y += 3.8;
 
       // 2. Address, Phone, Email
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.8);
       if (storeAddress) {
-        var addrLines = doc.splitTextToSize(storeAddress, widthMM - margin * 2);
+        var addrLines = doc.splitTextToSize(storeAddress, printableWidth);
         doc.text(addrLines, center, y, { align: "center" });
-        y += addrLines.length * 3.3;
+        y += addrLines.length * 3.1;
       }
       if (storePhone) {
-        doc.text("Ph: " + storePhone, center, y, { align: "center" });
-        y += 3.3;
+        doc.text("Mob: " + storePhone, center, y, { align: "center" });
+        y += 3.1;
       }
       if (storeEmail) {
-        doc.text("Email: " + storeEmail, center, y, { align: "center" });
-        y += 3.5;
+        var emailLines = doc.splitTextToSize("Email: " + storeEmail, printableWidth);
+        doc.text(emailLines, center, y, { align: "center" });
+        y += emailLines.length * 3.1;
       }
 
       // 3. DL Numbers
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
+      doc.setFontSize(6.5);
       if (dlNo1) {
-        doc.text("DL No: " + dlNo1, center, y, { align: "center" });
-        y += 3.2;
+        doc.text("DL: " + dlNo1, center, y, { align: "center" });
+        y += 3.0;
       }
       if (dlNo2) {
-        doc.text("DL No: " + dlNo2, center, y, { align: "center" });
-        y += 3.5;
+        doc.text("DL: " + dlNo2, center, y, { align: "center" });
+        y += 3.2;
       }
 
       doc.line(margin, y, printableRight, y);
-      y += 4;
+      y += 3.8;
 
       // 4. Invoice No, Date, Time, Patient Name
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
-      doc.text("Inv No: " + invoiceNo, margin, y);
-      doc.text("Date: " + billDate, printableRight, y, { align: "right" });
-      y += 3.5;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.text("Inv: " + invoiceNo, margin, y);
+      doc.text("Dt: " + billDate, printableRight, y, { align: "right" });
+      y += 3.4;
 
-      doc.text("Patient: " + patientName, margin, y);
+      doc.text("Pt: " + patientName.substring(0, 14), margin, y);
       if (billTime) {
-        doc.text("Time: " + billTime, printableRight, y, { align: "right" });
+        doc.text(billTime, printableRight, y, { align: "right" });
       }
-      y += 2.5;
+      y += 2.2;
 
       doc.line(margin, y, printableRight, y);
-      y += 4;
+      y += 3.8;
 
       // 5. Table Header
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
+      doc.setFontSize(7);
       doc.text("MEDICINE / BATCH", margin, y);
       doc.text("AMT", printableRight, y, { align: "right" });
       y += 2;
       doc.line(margin, y, printableRight, y);
-      y += 4;
+      y += 3.8;
 
-      // 6. Medicine Items (Name, Batch, Qty, Rate, Amount — No GST)
-      var maxNameChars = widthMM === 80 ? 32 : 21;
+      // 6. Medicine Items (All bold for dark, crisp thermal printing)
+      var maxNameChars = widthMM === 80 ? 30 : 18;
       items.forEach(function(item) {
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
+        doc.setFontSize(7.5);
         doc.text(item.name.substring(0, maxNameChars), margin, y);
         doc.text(item.amount, printableRight, y, { align: "right" });
 
-        y += 3.5;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.5);
-        var batchTxt = item.batch ? "Batch: " + item.batch + " | " : "";
-        doc.text(batchTxt + "Qty: " + item.qty + " x " + item.rate, margin, y);
-        y += 5;
+        y += 3.4;
+        doc.setFontSize(6.8);
+        var batchTxt = item.batch ? "B:" + item.batch + " " : "";
+        doc.text(batchTxt + "Q:" + item.qty + "x" + item.rate, margin, y);
+        y += 4.8;
       });
 
-      // 7. Net Total Only (No GST Breakdown)
+      // 7. Grand Total Only
       doc.line(margin, y - 1, printableRight, y - 1);
       y += 4;
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("NET PAYABLE:", margin, y);
-      doc.text("Rs. " + grandTotal, printableRight, y, { align: "right" });
+      doc.setFontSize(9);
+      doc.text("NET TOTAL:", margin, y);
+      doc.text("Rs." + grandTotal, printableRight, y, { align: "right" });
 
-      y += 6;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
+      y += 5.5;
+      doc.setFontSize(7);
       doc.text("Thank You! Get Well Soon.", center, y, { align: "center" });
 
       doc.autoPrint();
